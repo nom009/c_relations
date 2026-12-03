@@ -1,0 +1,3 @@
+#!/bin/sh
+# 漏えい防止（docs/data-protection.md）: 送信するコミット・ブランチ名を検査する（標準入力は git が渡す）。
+exec sh "$(git rev-parse --show-toplevel)/scripts/leak-guard.sh" pre-push

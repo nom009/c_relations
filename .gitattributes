@@ -1,0 +1,3 @@
+# フックとガードは sh で動かすため、Windows でも LF で取り出す
+.githooks/* text eol=lf
+scripts/*.sh text eol=lf

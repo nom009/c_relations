@@ -49,6 +49,8 @@ EPC工程（プラント・建設）の**タスク依存関係をノードグラ
 - JSON エクスポート／インポート
 - 運用（バックアップ/復元・障害対応・リリース確認）: [docs/operations-runbook.md](docs/operations-runbook.md)
 
+> **⚠ 公開リポジトリです。実データ（社内・顧客の工程表、MS Project／Excel ファイル、その書き出しやスクリーンショット）は入れないでください。** クローンしたら最初に `git config core.hooksPath .githooks` で漏えい検査を有効にします。手順: [docs/data-protection.md](docs/data-protection.md)
+
 ---
 
 ## 動かす
@@ -77,6 +79,8 @@ docs/manual/                       利用者マニュアル（スクリーンシ
 docs/epc-task-graph-design.md      設計書 v2.0（最終設計・source of truth）
 docs/design-principles.md          デザイン原則（新UI前に必読）
 docs/operations-runbook.md         運用ランブック（バックアップ/復元・障害対応・リリース手順）
+docs/data-protection.md            機密データの保護（漏えい対策・検査フックの設定）
+scripts/leak-guard.sh  .githooks/  漏えい検査（コミット前・push 前・CI で共通）
 epc-task-graph/
   mock/index.html                  Phase 0 ゼロ設定モック（単一HTML）
   app/                             Vite + React18 + TypeScript 本体

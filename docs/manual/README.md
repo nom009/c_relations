@@ -42,6 +42,7 @@ C-Relations は、EPC（設計・調達・施工）工程のタスクと依存�
 
 - [CSV（Excel）取込フォーマット](../csv-import.md) — CSV の列定義と注意点
 - [運用ランブック](../operations-runbook.md) — バックアップ・復元・障害対応（運用担当者向け）
+- [機密データの保護](../data-protection.md) — 実データの扱い、漏えい対策のしくみ（開発・運用担当者向け）
 
 ---
 

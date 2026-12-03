@@ -279,6 +279,12 @@ export class DexieRepository implements GraphRepository {
     );
   }
 
+  // このブラウザの保存データ（全プロジェクト・保存履歴）を DB ごと削除する（共用PC・端末返却時の漏えい対策）。
+  // Dexie の delete() は接続を閉じて自動再オープンも止めるため、保留中の保存で DB が作り直されて復活しない。
+  async destroyAll(): Promise<void> {
+    await this.db.delete();
+  }
+
   async duplicateProject(projectId: string, newName: string): Promise<GraphDoc> {
     const src = await this.loadGraph(projectId);
     const doc = cloneDocWithNewIds(src, newName);

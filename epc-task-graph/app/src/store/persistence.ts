@@ -41,6 +41,17 @@ export function setCurrentProjectId(id: string): void {
   }
 }
 
+// このアプリが localStorage に置くキー（現在プロジェクト・UI設定・バックアップ日時・初回案内）はすべて "epc-" で始まる。
+export function clearAppLocalStorage(): void {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('epc-')) localStorage.removeItem(key);
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 // ダーティ集合と現在 doc から差分パッチを組む。baseRev=0（ローカル単独運用は衝突なし・§7.2）。
 export function buildPatch(doc: GraphDoc, dirty: DirtySnapshot): GraphPatch {
   const taskById = new Map(doc.tasks.map((t) => [t.id, t]));

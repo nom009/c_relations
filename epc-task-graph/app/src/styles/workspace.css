@@ -1811,6 +1811,18 @@ button svg {
   line-height: 1.8;
   border-radius: 7px;
 }
+.storage-wipe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 8px;
+}
+.storage-wipe .btn {
+  font-size: 12px;
+  padding: 5px 9px;
+  background: #fff;
+}
 /* 祝日プリセット（左パネル・設定ダイアログ共用） */
 .holiday-presets {
   display: flex;

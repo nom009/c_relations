@@ -23,6 +23,24 @@ defaults:
     working-directory: epc-task-graph/app
 
 jobs:
+  leak-guard:
+    # 機密データの持ち込み検査（docs/data-protection.md）。機密語リストはシークレット LEAK_DENYLIST（1 行 1 語）。
+    # main への push では機密語リスト未設定を失敗扱いにする（検査が素通りになるのを防ぐ）。
+    name: Leak guard (full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan all commits for confidential data
+        working-directory: .
+        env:
+          LEAK_DENYLIST: ${{ secrets.LEAK_DENYLIST }}
+          LEAK_REQUIRE_DENYLIST: ${{ github.event_name != 'pull_request' && '1' || '' }}
+        run: sh scripts/leak-guard.sh history
+
   test-and-build:
     name: Lint, unit tests and production build
     runs-on: ubuntu-latest
@@ -148,7 +166,7 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DEPLOY_PAGES == 'true'
-    needs: [test-and-build, e2e, api, e2e-api]
+    needs: [leak-guard, test-and-build, e2e, api, e2e-api]
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -169,7 +187,7 @@ jobs:
     # シークレット/変数は Environment 単位でも置ける（本番は承認者付きの production を推奨）。
     name: Deploy server edition to Azure Static Web Apps
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DEPLOY_AZURE == 'true'
-    needs: [test-and-build, e2e, api, e2e-api]
+    needs: [leak-guard, test-and-build, e2e, api, e2e-api]
     runs-on: ubuntu-latest
     environment:
       name: ${{ vars.AZURE_ENVIRONMENT || 'production' }}

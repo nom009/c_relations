@@ -4,3 +4,37 @@ dist/
 *.log
 
 epc-task-graph/api-deploy/
+
+# ---- 漏えい防止（docs/data-protection.md）: 業務データ・資料はリポジトリに置かない ----
+# 実データは private/ かリポジトリの外に置く。誤って git add -f しても scripts/leak-guard.sh が止める。
+private/
+*.mpp
+*.mpt
+*.mpx
+*.mpd
+*.xer
+*.xml
+*.pmxml
+*.p6xml
+*.xlsx
+*.xlsm
+*.xlsb
+*.xls
+*.csv
+*.tsv
+*.docx
+*.doc
+*.pptx
+*.ppt
+*.pdf
+*.accdb
+*.mdb
+*.dwg
+*.dxf
+*.msg
+*.eml
+*.zip
+*.7z
+*.rar
+*.epcgraph.json
+.env*

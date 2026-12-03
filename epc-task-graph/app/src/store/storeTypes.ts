@@ -190,6 +190,7 @@ export interface AppState {
   newProject: (name?: string) => Promise<void>;
   duplicateCurrentProject: () => Promise<void>;
   deleteCurrentProject: () => Promise<void>;
+  wipeBrowserData: () => Promise<void>; // ローカル版: このブラウザの全データを消去して再読込（共用PC・端末返却時）
 }
 
 // スライス（slices/*）が受け取る set/get の型。store.ts の temporal(immer(...)) と同じミドルウェア構成から導く

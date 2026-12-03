@@ -14,7 +14,9 @@ import {
   WBS_NAMES_MAX,
 } from "../../domain";
 import { runFullLayout } from "../../layout/layout";
-import { getRepo, setCurrentProjectId } from "../persistence";
+import { getRepository } from "../../storage/DexieRepository";
+import { API_MODE } from "../../storage/mode";
+import { clearAppLocalStorage, getRepo, setCurrentProjectId } from "../persistence";
 import {
   bumpSaveGeneration,
   clearSaveTimer,
@@ -47,6 +49,7 @@ type ProjectActions = Pick<
   | "newProject"
   | "duplicateCurrentProject"
   | "deleteCurrentProject"
+  | "wipeBrowserData"
 >;
 
 export function projectActions(set: AppSet, get: AppGet): ProjectActions {
@@ -277,6 +280,28 @@ export function projectActions(set: AppSet, get: AppGet): ProjectActions {
       } catch {
         get().showToast("削除に失敗しました", true);
       }
+    },
+    wipeBrowserData: async () => {
+      if (API_MODE) return;
+      // 予約済みの保存を取り消し、進行中の書き込みが終わってから DB ごと消す（消した後の書き戻しで復活させない）。
+      clearSaveTimer();
+      bumpSaveGeneration();
+      setPendingFullSave(null);
+      set((s) => {
+        s.dirty = emptyDirty();
+        s.saveStatus = "saved";
+      });
+      try {
+        await enqueueWrite(() => getRepository().destroyAll());
+      } catch {
+        get().showToast(
+          "消去できませんでした。ブラウザの設定から、このサイトのデータを削除してください",
+          true,
+        );
+        return;
+      }
+      clearAppLocalStorage();
+      window.location.reload();
     },
   };
 }

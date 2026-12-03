@@ -190,6 +190,26 @@ export function SettingsDialog({
                           : "保存領域: 未保護（ブラウザが容量不足時に削除する場合があります。定期的にJSONで書き出してください）"}
                       </div>
                     )}
+                    <div className="storage-wipe">
+                      <button
+                        type="button"
+                        className="btn danger"
+                        data-testid="wipe-browser-data"
+                        onClick={() => {
+                          if (
+                            confirm(
+                              "このブラウザに保存した C-Relations のデータ（すべてのプロジェクト・保存履歴・表示設定）を消去します。元に戻せません。続けますか？",
+                            )
+                          )
+                            void useApp.getState().wipeBrowserData();
+                        }}
+                      >
+                        このブラウザのデータをすべて消去…
+                      </button>
+                      <small>
+                        共用PCの利用後や端末の返却前に使います。残したいプロジェクトは先にJSONで書き出してください。
+                      </small>
+                    </div>
                   </>
                 )}
               </div>
