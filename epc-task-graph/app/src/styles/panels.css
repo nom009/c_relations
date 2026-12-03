@@ -147,6 +147,86 @@
   text-decoration: underline;
 }
 
+/* 絞り込み: 補足・担当チェックリスト・期間指定 */
+.filter-hint {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--faint);
+}
+.filter-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.filter-sub-clear {
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font-size: 11px;
+  padding: 0 2px;
+  cursor: pointer;
+}
+.filter-sub-clear:hover {
+  text-decoration: underline;
+}
+.field select[data-testid="float-max"] {
+  margin-top: 6px;
+}
+.check-list {
+  max-height: 168px;
+  overflow: auto;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 3px 0;
+  margin-top: 4px;
+}
+.panel .field .check-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.check-row:hover {
+  background: var(--ctl-bg);
+}
+.panel .field .check-row input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.check-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.check-count {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.date-range {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.panel .field .date-range input {
+  flex: 1 1 110px;
+  min-width: 0;
+  font-size: 12px;
+  padding: 5px 6px;
+}
+
 /* WBS 名称の編集ダイアログ */
 .workspace-dialog.wbs-names-dialog {
   width: min(640px, calc(100vw - 32px));

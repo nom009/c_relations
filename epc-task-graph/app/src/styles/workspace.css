@@ -2981,6 +2981,30 @@ button svg {
   font-weight: 400;
   color: #6b7280;
 }
+.attention-group-side {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.attention-open,
+.attention-more.link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+.attention-open:hover,
+.attention-more.link:hover {
+  text-decoration: underline;
+}
+.attention-more.link {
+  display: block;
+  text-align: left;
+}
 .attention-item.compact {
   padding: 9px 0;
 }

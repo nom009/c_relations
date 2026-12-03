@@ -5,7 +5,8 @@
 // ============================================================================
 import type { Dependency, DisplayMode, FocusSpec, Neighborhood, Task, ViewSpec } from './types';
 import { buildAdjacency, expandBoundary, neighborhood } from './graph';
-import { isFilterActive, matchesFilter } from './filter';
+import { isFilterActive, createFilterPredicate } from './filter';
+import { readyTaskIds } from './taskSignals';
 import { wbsPrefixesOf } from './wbs';
 
 export interface Visibility {
@@ -47,8 +48,16 @@ export function resolveVisibility(
   const active = isFilterActive(filter);
   const matchSet = new Set<string>();
   if (active) {
-    const me = spec.me ?? '';
-    for (const t of tasks) if (matchesFilter(t, filter, me, criticalTasks)) matchSet.add(t.id);
+    const match = createFilterPredicate(filter, {
+      me: spec.me ?? '',
+      criticalTasks,
+      cpmByTask: spec.cpmByTask ?? null,
+      dataDate: spec.dataDate,
+      today: spec.today,
+      wbsNames: spec.wbsNames,
+      readyIds: filter.readyOnly ? readyTaskIds(tasks, deps) : null,
+    });
+    for (const t of tasks) if (match(t)) matchSet.add(t.id);
   }
 
   const focus = spec.focus && spec.focus.taskId && taskById.has(spec.focus.taskId) ? spec.focus : null;

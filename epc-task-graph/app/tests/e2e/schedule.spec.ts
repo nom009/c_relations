@@ -53,4 +53,14 @@ test("進捗: 進行中で実績開始日を記録し、ベースライン比の
   const slipped = page.getByTestId("slipped-list");
   await expect(slipped).toContainText("SCHED-E2E");
   await expect(slipped).toContainText("+2日");
+
+  // 「一覧で開く」: 同じ条件の絞り込みでタスク一覧を開く（件数が多くても全件を追える）。
+  await page.getByTestId("slipped-list-open").click();
+  await expect(page.getByTestId("table-scroll")).toBeVisible();
+  await expect(page.getByTestId("filter-banner")).toContainText("ベースライン比遅れ");
+  await expect(page.getByTestId("filter-count")).toHaveText("1件");
+  const filter = await page.evaluate(
+    () => (window as any).__APP.getState().viewSpec.filter,
+  );
+  expect(filter.slippedOnly).toBe(true);
 });

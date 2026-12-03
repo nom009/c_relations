@@ -98,6 +98,12 @@ export const graphFilterSchema = z.object({
   milestonesOnly: z.boolean().optional(),
   criticalOnly: z.boolean().optional(),
   dateRange: z.object({ from: z.string().optional(), to: z.string().optional() }).optional(),
+  lookaheadDays: z.number().int().min(1).max(3660).optional(),
+  floatMaxDays: z.number().int().min(0).max(3660).optional(),
+  overdueOnly: z.boolean().optional(),
+  slippedOnly: z.boolean().optional(),
+  readyOnly: z.boolean().optional(),
+  dataIssuesOnly: z.boolean().optional(),
   text: z.string().optional(),
 });
 

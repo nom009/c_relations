@@ -17,4 +17,5 @@ export * from './mspdi';
 export * from './csv';
 export * from './csvMerge';
 export * from './schedule';
+export * from './taskSignals';
 export * from './holidays';

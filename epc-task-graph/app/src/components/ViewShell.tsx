@@ -5,18 +5,21 @@ import { Icon } from "./workspace/Icon";
 //   ビューポート/スクロール位置/選択が保たれる）。復帰時に fitView は呼ばない。
 // 選択・フィルタ・折り畳みはストア共有状態なので「同期は基本なにもしない」で成立する。
 // ============================================================================
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useApp } from "../store/store";
 import {
   DISC_LABEL,
   isFilterActive,
-  matchesFilter,
+  lookaheadWindow,
   STATUS_LABEL,
+  todayIso,
+  wbsLabel,
   type ActiveView,
   type GraphFilter,
 } from "../domain";
-import { useCpm } from "../store/hooks";
+import { shortDate } from "../domain/insights";
+import { useCpm, useVisibleGraph } from "../store/hooks";
 import { CanvasArea } from "./CanvasArea";
 import { TableView } from "./table/TableView";
 import { GanttView } from "./gantt/GanttView";
@@ -25,41 +28,61 @@ import { MOD_LABEL } from "./keyboard";
 
 // フィルタ状態バナー（何で絞っているかを一目で・件数つき・ワンクリック解除）。
 // 「filter したものだけを分かりやすく」の中核: 今の絞り込みを言語化して常に見せる。
-function describeFilter(f: GraphFilter, me: string): string[] {
+function describeFilter(
+  f: GraphFilter,
+  opts: { me: string; dataDate?: string; today?: string; wbsNames?: Record<string, string> },
+): string[] {
   const parts: string[] = [];
-  if (f.assignees?.length) {
-    const a = f.assignees[0] === "@me" ? `自分（${me}）` : f.assignees[0];
-    parts.push("担当: " + a);
-  }
+  if (f.assignees?.length)
+    parts.push(
+      "担当: " +
+        f.assignees.map((a) => (a === "@me" ? `自分（${opts.me}）` : a)).join("・"),
+    );
   if (f.criticalOnly) parts.push("クリティカルパス");
   if (f.milestonesOnly) parts.push("マイルストーン");
   if (f.disciplines?.length)
     parts.push("工種: " + f.disciplines.map((d) => DISC_LABEL[d] ?? d).join("・"));
   if (f.statuses?.length)
     parts.push("状態: " + f.statuses.map((s) => STATUS_LABEL[s]).join("・"));
-  if (f.wbsPrefixes?.length) parts.push("WBS: " + f.wbsPrefixes.join("・"));
+  if (f.wbsPrefixes?.length)
+    parts.push("WBS: " + f.wbsPrefixes.map((p) => wbsLabel(p, opts.wbsNames)).join("・"));
+  if (typeof f.lookaheadDays === "number" && f.lookaheadDays > 0) {
+    const n = f.lookaheadDays;
+    const span = n % 7 === 0 ? `今後${n / 7}週` : `今後${n}日`;
+    const w = lookaheadWindow(n, opts.dataDate, opts.today);
+    parts.push(w ? `${span}（${shortDate(w.from)}〜${shortDate(w.to)}）` : span);
+  }
+  if (f.dateRange?.from || f.dateRange?.to)
+    parts.push(`期間: ${f.dateRange.from ?? ""}〜${f.dateRange.to ?? ""}`);
+  if (typeof f.floatMaxDays === "number") parts.push(`余裕${f.floatMaxDays}日以下`);
+  if (f.overdueOnly) parts.push("期限超過");
+  if (f.slippedOnly) parts.push("ベースライン比遅れ");
+  if (f.readyOnly) parts.push("着手可能");
+  if (f.dataIssuesOnly) parts.push("実績不整合");
   if (f.text?.trim()) parts.push(`検索「${f.text.trim()}」`);
   return parts;
 }
 
 function FilterBanner() {
   const viewSpec = useApp((s) => s.viewSpec);
-  const tasks = useApp((s) => s.tasks);
   const me = useApp((s) => s.me);
+  const wbsNames = useApp((s) => s.project.wbsNames);
   const focus = viewSpec.focus;
   const cpm = useCpm();
+  // 件数はキャンバス・左パネルと同じ導出結果を共有する（判定の二重実装をしない）。
+  const { stats } = useVisibleGraph();
   const active = isFilterActive(viewSpec.filter);
-  const matched = useMemo(() => {
-    if (!active) return 0;
-    let n = 0;
-    for (const t of tasks)
-      if (matchesFilter(t, viewSpec.filter, me, cpm.criticalTasks)) n++;
-    return n;
-  }, [active, tasks, viewSpec.filter, me, cpm]);
 
   if (!active && !focus) return null; // 絞り込みも近傍もなければ非表示
 
-  const parts = active ? describeFilter(viewSpec.filter, me) : [];
+  const parts = active
+    ? describeFilter(viewSpec.filter, {
+        me,
+        dataDate: cpm.projectStartDate,
+        today: todayIso(),
+        wbsNames,
+      })
+    : [];
   const bu = viewSpec.boundaryUp || 0;
   const bd = viewSpec.boundaryDown || 0;
   if (active && (bu || bd)) parts.push(`受け渡し 前${bu}/後${bd}`);
@@ -72,7 +95,7 @@ function FilterBanner() {
       <span className="fb-desc">{parts.join(" ・ ")}</span>
       {active ? (
         <span className="fb-count" data-testid="filter-count">
-          {matched}件
+          {stats.matched}件
         </span>
       ) : null}
       <button

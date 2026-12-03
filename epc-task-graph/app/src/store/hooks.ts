@@ -9,7 +9,7 @@ import {
   selectTaskIndex,
   selectVisibleGraph,
 } from './selectors';
-import type { CpmResult, DeriveResult, TableResult, Task } from '../domain';
+import { todayIso, type CpmResult, type DeriveResult, type TableResult, type Task } from '../domain';
 
 export function useCpm(): CpmResult {
   const tasks = useApp((s) => s.tasks);
@@ -25,8 +25,9 @@ export function useVisibleGraph(): DeriveResult {
   const deps = useApp((s) => s.dependencies);
   const viewSpec = useApp((s) => s.viewSpec);
   const cpHighlight = useApp((s) => s.cpHighlight);
+  const wbsNames = useApp((s) => s.project.wbsNames);
   const cpm = useCpm();
-  return selectVisibleGraph(tasks, deps, viewSpec, cpHighlight, cpm);
+  return selectVisibleGraph(tasks, deps, viewSpec, cpHighlight, cpm, todayIso(), wbsNames);
 }
 
 // テーブルとガントが同じ行集合を共有する（§12.3.1）。
@@ -35,8 +36,9 @@ export function useTableRows(): TableResult {
   const deps = useApp((s) => s.dependencies);
   const viewSpec = useApp((s) => s.viewSpec);
   const sort = useApp((s) => s.tableSort);
+  const wbsNames = useApp((s) => s.project.wbsNames);
   const cpm = useCpm();
-  return selectTableRows(tasks, deps, viewSpec, sort, cpm);
+  return selectTableRows(tasks, deps, viewSpec, sort, cpm, todayIso(), wbsNames);
 }
 
 export function useSelectedTask(): Task | undefined {

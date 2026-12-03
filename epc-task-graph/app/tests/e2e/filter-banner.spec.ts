@@ -34,3 +34,30 @@ test("フィルタバナー: 絞り込むと内容と件数が明示され、ワ
   );
   expect(Object.keys(cleared).length).toBe(0);
 });
+
+// 大規模案件の絞り込み: 期間（ルックアヘッド）・工程の状況・担当の複数選択がバナーに言語化される。
+test("フィルタバナー: ルックアヘッド・期限超過・担当複数を AND で表示する", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await openEditor(page);
+  await page.waitForFunction(() => !!(window as any).__APP);
+
+  const names = await page.evaluate(() => {
+    const s = (window as any).__APP.getState();
+    const list = [
+      ...new Set(
+        s.tasks.map((t: any) => t.assignee).filter((a: string) => !!a),
+      ),
+    ].slice(0, 2) as string[];
+    s.setDisplayMode("ISOLATE");
+    s.setFilter({ lookaheadDays: 14, overdueOnly: true, assignees: list });
+    return list;
+  });
+
+  const banner = page.getByTestId("filter-banner");
+  await expect(banner).toContainText("今後2週");
+  await expect(banner).toContainText("期限超過");
+  for (const n of names) await expect(banner).toContainText(n);
+  await expect(page.getByTestId("filter-count")).toHaveText(/\d+件/);
+});

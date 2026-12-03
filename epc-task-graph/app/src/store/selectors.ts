@@ -37,6 +37,11 @@ export const selectCpm: (
   calendar: Calendar | null,
 ) => CpmResult = memoizeLast(computeCpm);
 
+// 状況・期間・テキスト絞り込みの判定材料（非永続）。基準日は CPM と同じ正規化済みの値を使う。
+function filterInputs(cpm: CpmResult, today: string, wbsNames: Record<string, string> | undefined) {
+  return { cpmByTask: cpm.byTask, dataDate: cpm.projectStartDate, today, wbsNames };
+}
+
 // キャンバスと左パネル統計が同じ表示グラフを共有する（CPM を注入した viewSpec で導出）。
 export const selectVisibleGraph = memoizeLast(
   (
@@ -45,9 +50,12 @@ export const selectVisibleGraph = memoizeLast(
     viewSpec: ViewSpec,
     cpHighlight: boolean,
     cpm: CpmResult,
+    today: string,
+    wbsNames: Record<string, string> | undefined,
   ): DeriveResult =>
     deriveVisibleGraph(tasks, deps, {
       ...viewSpec,
+      ...filterInputs(cpm, today, wbsNames),
       criticalTasks: cpm.criticalTasks,
       criticalEdges: cpm.criticalEdges,
       cpHighlight,
@@ -62,8 +70,16 @@ export const selectTableRows = memoizeLast(
     viewSpec: ViewSpec,
     sort: TableSort[],
     cpm: CpmResult,
+    today: string,
+    wbsNames: Record<string, string> | undefined,
   ): TableResult =>
-    deriveTableRows(tasks, deps, { ...viewSpec, criticalTasks: cpm.criticalTasks }, sort, cpm.byTask),
+    deriveTableRows(
+      tasks,
+      deps,
+      { ...viewSpec, ...filterInputs(cpm, today, wbsNames), criticalTasks: cpm.criticalTasks },
+      sort,
+      cpm.byTask,
+    ),
 );
 
 export const selectTaskIndex = memoizeLast(

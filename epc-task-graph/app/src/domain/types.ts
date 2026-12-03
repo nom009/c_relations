@@ -2,6 +2,7 @@
 // EPCタスク依存関係グラフ ドメイン型（設計書 §5.2 JSONスキーマに完全準拠）
 // UI / React / DOM に一切依存しない。Phase 1 の domain 層の唯一の真実。
 // ============================================================================
+import type { CpmTaskResult } from './cpm';
 
 export type Discipline = 'E' | 'P' | 'C' | 'OTHER';
 export type Status = 'NOT_STARTED' | 'IN_PROGRESS' | 'DONE' | 'ON_HOLD';
@@ -75,8 +76,14 @@ export interface GraphFilter {
   statuses?: Status[];
   milestonesOnly?: boolean;
   criticalOnly?: boolean; // CPM 導出値（Phase 1 前半は未計算）
-  dateRange?: { from?: string; to?: string };
-  text?: string;
+  dateRange?: { from?: string; to?: string }; // 予定期間（開始〜終了）がこの範囲に重なる
+  lookaheadDays?: number; // 未完了で、予定期間が「基準日〜N日後」に重なる（ルックアヘッド）
+  floatMaxDays?: number; // 未完了で、余裕日数（TF）が N 日以下
+  overdueOnly?: boolean; // 期限超過（概要と同じ判定）
+  slippedOnly?: boolean; // ベースライン比の遅れ
+  readyOnly?: boolean; // 着手可能（未着手で先行がすべて完了）
+  dataIssuesOnly?: boolean; // 実績データの不整合
+  text?: string; // 空白区切りの全語を含む（名称・メモ・WBS コード/名称・担当）
 }
 
 export interface SavedView {
@@ -133,6 +140,11 @@ export interface ViewSpec {
   criticalTasks?: Set<string>; // isCritical=true のタスク（criticalOnly フィルタ・CP強調に使用）
   criticalEdges?: Set<string>; // 駆動依存の dependency.id（CP強調に使用）
   cpHighlight?: boolean; // CP強調トグルが ON か（ON の時だけ視覚 critical フラグを立てる）
+  // 状況・期間フィルタの判定材料（非永続・derive 時に注入）。
+  cpmByTask?: Map<string, CpmTaskResult>;
+  dataDate?: string; // 基準日（ルックアヘッドの起点・実績不整合の判定）
+  today?: string; // 期限超過の判定日
+  wbsNames?: Record<string, string>; // テキスト検索で WBS 名称も照合する
 }
 
 export interface DisciplineBreakdown {

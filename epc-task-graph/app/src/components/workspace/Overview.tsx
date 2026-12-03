@@ -14,6 +14,7 @@ import {
   isStaleDataDate,
   todayIso,
   type ActiveView,
+  type GraphFilter,
   type Task,
 } from "../../domain";
 import { Icon } from "./Icon";
@@ -64,17 +65,40 @@ export function Overview({
     useApp.getState().quickCriticalOnly();
     onNavigate("graph");
   };
+  // 要対応の一覧を「その条件の絞り込み」としてタスク一覧で開く（件数が多くても全件を確認できる）。
+  const openFiltered = (patch: Partial<GraphFilter>) => {
+    const s = useApp.getState();
+    s.clearFilter();
+    s.clearFocus();
+    s.setFilter(patch);
+    s.setDisplayMode("ISOLATE");
+    onNavigate("table");
+  };
   // 要対応の小見出し付き一覧（先頭 LIST_MAX 件＋残件数）。
   const attentionGroup = (
     title: string,
     testId: string,
     items: { key: string; task: Task; note: string; late: boolean }[],
+    onOpen?: () => void,
   ) =>
     items.length > 0 && (
       <div className="attention-group" data-testid={testId}>
         <div className="attention-group-title">
           {title}
-          <span>{items.length}件</span>
+          <span className="attention-group-side">
+            {items.length}件
+            {onOpen && (
+              <button
+                type="button"
+                className="attention-open"
+                data-testid={`${testId}-open`}
+                aria-label={`${title}をタスク一覧で開く`}
+                onClick={onOpen}
+              >
+                一覧で開く
+              </button>
+            )}
+          </span>
         </div>
         {items.slice(0, LIST_MAX).map((it) => (
           <button
@@ -89,11 +113,16 @@ export function Overview({
             </span>
           </button>
         ))}
-        {items.length > LIST_MAX && (
-          <div className="attention-more">
-            他 {items.length - LIST_MAX} 件
-          </div>
-        )}
+        {items.length > LIST_MAX &&
+          (onOpen ? (
+            <button type="button" className="attention-more link" onClick={onOpen}>
+              他 {items.length - LIST_MAX} 件を一覧で見る
+            </button>
+          ) : (
+            <div className="attention-more">
+              他 {items.length - LIST_MAX} 件
+            </div>
+          ))}
       </div>
     );
   if (!tasks.length)
@@ -544,6 +573,7 @@ export function Overview({
                 late: true,
               };
             }),
+            () => openFiltered({ overdueOnly: true }),
           )}
           {attentionGroup(
             "ベースライン比の遅れ",
@@ -554,6 +584,7 @@ export function Overview({
               note: `+${days}日`,
               late: true,
             })),
+            () => openFiltered({ slippedOnly: true }),
           )}
           {attentionGroup(
             "実績データの不整合",
@@ -564,6 +595,7 @@ export function Overview({
               note: message,
               late: false,
             })),
+            () => openFiltered({ dataIssuesOnly: true }),
           )}
           {!data.attention.length &&
             !data.overdue.length &&

@@ -4,6 +4,8 @@ import { useApp, selectActiveCalendar, selectReadOnly } from "../store/store";
 import { useAssigneeOptions, useVisibleGraph } from "../store/hooks";
 import { HolidayPresets } from "./HolidayPresets";
 import { WbsNamesDialog } from "./workspace/WbsNamesDialog";
+import { MOD_LABEL } from "./keyboard";
+import { shortDate } from "../domain/insights";
 import {
   naturalWbsCompare,
   wbsNameOf,
@@ -13,6 +15,7 @@ import {
   DISC_COLOR,
   DISC_LABEL,
   STATUS_LABEL,
+  isFilterActive,
   type GraphFilter,
   type Task,
 } from "../domain";
@@ -70,9 +73,13 @@ function WbsTreePanel() {
       else n.add(p);
       return n;
     });
-  const clickNode = (p: string) => {
+  // 通常クリック＝そのWBSだけに絞る（再クリックで解除）。Ctrl/⌘＋クリック＝複数選択に追加・除外。
+  const clickNode = (p: string, multi: boolean) => {
     const cur = useApp.getState().viewSpec.filter.wbsPrefixes ?? [];
-    if (cur.length === 1 && cur[0] === p)
+    if (multi) {
+      const next = cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p];
+      useApp.getState().setFilter({ wbsPrefixes: next.length ? next : undefined });
+    } else if (cur.length === 1 && cur[0] === p)
       useApp.getState().setFilter({ wbsPrefixes: undefined });
     else useApp.getState().setFilter({ wbsPrefixes: [p] });
   };
@@ -100,10 +107,11 @@ function WbsTreePanel() {
             style={{ paddingLeft: depth * 4 }}
             title={
               (name ? `${node.prefix} ${name}：` : "") +
-              "このWBSで絞り込み（再クリックで解除）"
+              `このWBSで絞り込み（再クリックで解除・${MOD_LABEL}＋クリックで複数選択）`
             }
+            aria-pressed={active.has(node.prefix)}
             data-prefix={node.prefix}
-            onClick={() => clickNode(node.prefix)}
+            onClick={(e) => clickNode(node.prefix, e.ctrlKey || e.metaKey)}
           >
             <span className="mono">{node.prefix}</span>{" "}
             {name ? (
@@ -140,6 +148,7 @@ function WbsTreePanel() {
       <div className="wbs-tree" data-testid="wbs-tree">
         {tree.map((n) => renderNode(n, 0))}
       </div>
+      <div className="filter-hint">{MOD_LABEL}＋クリックで複数の WBS を選べます</div>
       {namesOpen ? <WbsNamesDialog onClose={() => setNamesOpen(false)} /> : null}
     </>
   );
@@ -276,6 +285,157 @@ function CalendarEditor() {
   );
 }
 
+// 担当の複数選択（大規模案件では部署・協力会社が数十に及ぶため、検索つきチェックリストにする）。
+const ASSIGNEE_SEARCH_MIN = 8;
+function AssigneeFilter() {
+  const tasks = useApp((s) => s.tasks);
+  const me = useApp((s) => s.me);
+  const selected = useApp((s) => s.viewSpec.filter.assignees);
+  const options = useAssigneeOptions();
+  const [q, setQ] = useState("");
+  const counts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of tasks)
+      if (t.assignee) m.set(t.assignee, (m.get(t.assignee) ?? 0) + 1);
+    return m;
+  }, [tasks]);
+  const sel = new Set(selected ?? []);
+  const all = [...(me ? ["@me"] : []), ...options];
+  for (const a of sel) if (!all.includes(a)) all.push(a); // 保存した表示の担当が今は無い場合も外せるように
+  const label = (a: string) => (a === "@me" ? `自分（${me}）` : a);
+  const query = q.trim().toLowerCase();
+  const shown = query
+    ? all.filter((a) => sel.has(a) || label(a).toLowerCase().includes(query))
+    : all;
+  return (
+    <div className="field">
+      <div className="filter-label-row">
+        <label>担当{sel.size ? `（${sel.size}件選択）` : ""}</label>
+        {sel.size ? (
+          <button
+            type="button"
+            className="filter-sub-clear"
+            onClick={() => useApp.getState().setFilter({ assignees: undefined })}
+          >
+            選択を解除
+          </button>
+        ) : null}
+      </div>
+      {all.length > ASSIGNEE_SEARCH_MIN ? (
+        <input
+          aria-label="担当を検索"
+          placeholder="担当を検索"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      ) : null}
+      {all.length ? (
+        <div className="check-list" role="group" aria-label="担当" data-testid="assignee-filter">
+          {shown.map((a) => (
+            <label className="check-row" key={a}>
+              <input
+                type="checkbox"
+                checked={sel.has(a)}
+                onChange={() => useApp.getState().toggleArrayFilter("assignees", a)}
+              />
+              <span className="check-name">{label(a)}</span>
+              <span className="check-count">{counts.get(a === "@me" ? me : a) ?? 0}</span>
+            </label>
+          ))}
+          {!shown.length ? <div className="stat">該当する担当がありません</div> : null}
+        </div>
+      ) : (
+        <div className="stat">担当が設定されたタスクがありません</div>
+      )}
+    </div>
+  );
+}
+
+// WBS プレフィックスの直接入力（カンマ区切りで複数）。入力中は下書きを保持し、区切り文字が消えないようにする。
+function WbsPrefixInput() {
+  const prefixes = useApp((s) => s.viewSpec.filter.wbsPrefixes);
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      aria-label="WBSプレフィックス"
+      placeholder="例 1.2, 2.1"
+      value={draft ?? (prefixes ?? []).join(", ")}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const list = [
+          ...new Set(
+            e.target.value
+              .split(/[,、\s]+/)
+              .map((x) => x.trim())
+              .filter(Boolean),
+          ),
+        ];
+        useApp.getState().setFilter({ wbsPrefixes: list.length ? list : undefined });
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
+}
+
+// 期間（日付指定）: 予定期間が範囲に重なるタスク（完了済みも含む）。月次報告の対象期間など。
+function DateRangeFilter() {
+  const range = useApp((s) => s.viewSpec.filter.dateRange);
+  const update = (k: "from" | "to", v: string) => {
+    const next = { ...(range ?? {}), [k]: v || undefined };
+    useApp
+      .getState()
+      .setFilter({ dateRange: next.from || next.to ? next : undefined });
+  };
+  return (
+    <div className="field">
+      <label>期間（日付指定）</label>
+      <div className="date-range">
+        <input
+          type="date"
+          aria-label="期間の開始日"
+          value={range?.from ?? ""}
+          onChange={(e) => update("from", e.target.value)}
+        />
+        <span>から</span>
+        <input
+          type="date"
+          aria-label="期間の終了日"
+          value={range?.to ?? ""}
+          onChange={(e) => update("to", e.target.value)}
+        />
+        <span>まで</span>
+      </div>
+    </div>
+  );
+}
+
+// ルックアヘッド（基準日から N 週）。週次工程会議の「今後 3 週・6 週」に合わせる。
+const LOOKAHEAD_WEEKS = [1, 2, 3, 6];
+const FLOAT_OPTIONS = [5, 10, 20, 30];
+type SignalKey = "overdueOnly" | "slippedOnly" | "readyOnly" | "dataIssuesOnly";
+const SIGNALS: { key: SignalKey; label: string; title: string }[] = [
+  {
+    key: "overdueOnly",
+    label: "期限超過",
+    title: "予定終了日を過ぎた、または予定開始日を過ぎても未着手のタスク",
+  },
+  {
+    key: "slippedOnly",
+    label: "BL比遅れ",
+    title: "保存したベースラインより終了が遅れている未完了タスク",
+  },
+  {
+    key: "readyOnly",
+    label: "着手可能",
+    title: "未着手で、先行タスクがすべて完了しているタスク",
+  },
+  {
+    key: "dataIssuesOnly",
+    label: "実績不整合",
+    title: "実績日の未入力・前後関係の誤り・基準日より後の実績日があるタスク",
+  },
+];
+
 type ArrayFilterKey = "disciplines" | "statuses";
 
 export function LeftPanel() {
@@ -284,11 +444,16 @@ export function LeftPanel() {
   const expandLevel = useApp((s) => s.expandLevel);
   const me = useApp((s) => s.me);
   const viewSpec = useApp((s) => s.viewSpec);
+  const dataDate = useApp((s) => s.project.dataDate);
   // 詳細設定（私は誰/表示モード/展開/検索/カレンダー/統計/凡例）は既定で折り畳む（§大胆に隠す）。
   const [showDetails, setShowDetails] = useState(false);
 
   const { stats } = useVisibleGraph();
-  const assignees = useAssigneeOptions();
+  const filtering = isFilterActive(filter);
+  const floatOptions =
+    typeof filter.floatMaxDays === "number" && !FLOAT_OPTIONS.includes(filter.floatMaxDays)
+      ? [...FLOAT_OPTIONS, filter.floatMaxDays].sort((a, b) => a - b)
+      : FLOAT_OPTIONS;
 
   const chip = (key: ArrayFilterKey, val: string, label: string) => (
     <button
@@ -319,13 +484,15 @@ export function LeftPanel() {
         </button>
         <button
           className={"btn" + (viewSpec.filter.criticalOnly ? " on" : "")}
+          aria-pressed={!!viewSpec.filter.criticalOnly}
           onClick={() => useApp.getState().quickCriticalOnly()}
           title="クリティカルパス上のタスクだけを抽出（§2.8）"
         >
           CPのみ
         </button>
         <button
-          className="btn"
+          className={"btn" + (filter.milestonesOnly ? " on" : "")}
+          aria-pressed={!!filter.milestonesOnly}
           onClick={() =>
             useApp
               .getState()
@@ -411,7 +578,87 @@ export function LeftPanel() {
         </span>
       </div>
 
-      {/* 主要フィルタ（工種・状態・担当）だけ常時表示。細かい条件は詳細設定へ。 */}
+      {/* 主要フィルタは常時表示。条件はすべて AND で掛け合わさる（大量タスクを段階的に絞る）。 */}
+      <div className="field">
+        <label htmlFor="filter-text">キーワード</label>
+        <input
+          id="filter-text"
+          data-testid="filter-text"
+          type="search"
+          placeholder="名称・WBS・担当・メモ（空白でAND）"
+          value={filter.text || ""}
+          onChange={(e) =>
+            useApp.getState().setFilter({ text: e.target.value || undefined })
+          }
+        />
+      </div>
+      <div className="field">
+        <label id="lookahead-label">期間（基準日 {shortDate(dataDate)} から）</label>
+        <div className="row" role="group" aria-labelledby="lookahead-label">
+          {LOOKAHEAD_WEEKS.map((w) => {
+            const on = filter.lookaheadDays === w * 7;
+            return (
+              <button
+                type="button"
+                key={w}
+                className={"chip" + (on ? " on" : "")}
+                aria-pressed={on}
+                data-testid={`lookahead-${w}w`}
+                title={`基準日から ${w} 週間以内に予定がかかる未完了タスク`}
+                onClick={() =>
+                  useApp
+                    .getState()
+                    .setFilter({ lookaheadDays: on ? undefined : w * 7 })
+                }
+              >
+                {w}週
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="field">
+        <label id="signal-label">工程の状況</label>
+        <div className="row" role="group" aria-labelledby="signal-label">
+          {SIGNALS.map((s) => {
+            const on = !!filter[s.key];
+            return (
+              <button
+                type="button"
+                key={s.key}
+                className={"chip" + (on ? " on" : "")}
+                aria-pressed={on}
+                data-testid={`signal-${s.key}`}
+                title={s.title}
+                onClick={() => {
+                  const patch: Partial<GraphFilter> = {};
+                  patch[s.key] = on ? undefined : true;
+                  useApp.getState().setFilter(patch);
+                }}
+              >
+                {s.label}
+              </button>
+            );
+          })}
+        </div>
+        <select
+          aria-label="余裕日数で絞り込み"
+          data-testid="float-max"
+          value={filter.floatMaxDays ?? ""}
+          onChange={(e) =>
+            useApp.getState().setFilter({
+              floatMaxDays: e.target.value === "" ? undefined : Number(e.target.value),
+            })
+          }
+        >
+          <option value="">余裕日数：すべて</option>
+          {floatOptions.map((n) => (
+            <option key={n} value={n}>
+              余裕 {n} 日以下
+            </option>
+          ))}
+        </select>
+      </div>
       <div className="field">
         <label>工種</label>
         <div className="row">
@@ -424,29 +671,16 @@ export function LeftPanel() {
           {STATUSES.map((s) => chip("statuses", s, STATUS_LABEL[s]))}
         </div>
       </div>
-      <div className="field">
-        <label>担当</label>
-        <select
-          value={(filter.assignees && filter.assignees[0]) || ""}
-          onChange={(e) =>
-            useApp
-              .getState()
-              .setFilter({ assignees: e.target.value ? [e.target.value] : [] })
-          }
-        >
-          <option value="">（すべて）</option>
-          <option value="@me">@me（{me}）</option>
-          {assignees.map((a) => (
-            <option key={a} value={a}>
-              {a}
-            </option>
-          ))}
-        </select>
-      </div>
+      <AssigneeFilter />
       <div className="row">
         <button className="btn" onClick={() => useApp.getState().clearFilter()}>
           フィルタ解除
         </button>
+        {filtering ? (
+          <span className="stat" aria-live="polite">
+            一致 <b>{stats.matched}</b> / {stats.total} 件
+          </span>
+        ) : null}
       </div>
 
       <WbsTreePanel />
@@ -472,29 +706,10 @@ export function LeftPanel() {
 
           <h3>詳細フィルタ</h3>
           <div className="field">
-            <label>WBSプレフィックス</label>
-            <input
-              placeholder="例 1.2"
-              value={(filter.wbsPrefixes && filter.wbsPrefixes[0]) || ""}
-              onChange={(e) =>
-                useApp
-                  .getState()
-                  .setFilter({
-                    wbsPrefixes: e.target.value ? [e.target.value.trim()] : [],
-                  })
-              }
-            />
+            <label>WBSプレフィックス（カンマ区切りで複数）</label>
+            <WbsPrefixInput />
           </div>
-          <div className="field">
-            <label>テキスト検索</label>
-            <input
-              placeholder="タスク名・メモ"
-              value={filter.text || ""}
-              onChange={(e) =>
-                useApp.getState().setFilter({ text: e.target.value })
-              }
-            />
-          </div>
+          <DateRangeFilter />
           <div className="row">
             <span>表示モード:</span>
             <button
