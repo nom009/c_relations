@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useApp } from "../store/store";
 import {
+  DISC_LABEL,
   isFilterActive,
   matchesFilter,
   STATUS_LABEL,
@@ -32,7 +33,8 @@ function describeFilter(f: GraphFilter, me: string): string[] {
   }
   if (f.criticalOnly) parts.push("クリティカルパス");
   if (f.milestonesOnly) parts.push("マイルストーン");
-  if (f.disciplines?.length) parts.push("工種: " + f.disciplines.join("・"));
+  if (f.disciplines?.length)
+    parts.push("工種: " + f.disciplines.map((d) => DISC_LABEL[d] ?? d).join("・"));
   if (f.statuses?.length)
     parts.push("状態: " + f.statuses.map((s) => STATUS_LABEL[s]).join("・"));
   if (f.wbsPrefixes?.length) parts.push("WBS: " + f.wbsPrefixes.join("・"));

@@ -151,6 +151,11 @@ test("概要・メニュー・検索", async ({ page }) => {
 test("依存関係グラフ", async ({ page }) => {
   await openApp(page);
   await showGraph(page);
+  // サンプルはタスクをすべて展開した状態で開くため、表示階層で WBS ごとにまとめる。
+  await page.getByLabel("工程の表示階層").selectOption("group");
+  await expect(page.locator(".agg-card").first()).toBeVisible();
+  await page.evaluate(() => (window as any).__APP.getState().fit(0));
+  await page.waitForTimeout(700);
   await shot(page, "graph-aggregate");
 
   await page.evaluate(() => (window as any).__APP.getState().setExpandLevel(9));
@@ -165,8 +170,7 @@ test("依存関係グラフ", async ({ page }) => {
   await page.getByRole("button", { name: "絞り込み", exact: true }).click();
   await expect(page.locator(".filter-drawer")).toBeVisible();
   await page.getByTestId("details-toggle").click();
-  await page.evaluate(() => (window as any).__APP.getState().fit(0));
-  await page.waitForTimeout(700);
+  await fitAndZoomAt(page, "left", -300);
   await shot(page, "filter-panel");
 
   // 保存した表示

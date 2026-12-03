@@ -300,6 +300,21 @@ input {
   gap: 8px;
   align-items: center;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  /* left:50% だと縮小幅がコンテナの半分に制限され、ラベルが縦に折り返すため */
+  width: max-content;
+  max-width: calc(100% - 16px);
+  font-size: 13px;
+}
+.focusbar > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.focusbar > .btn,
+.focusbar .focus-modes {
+  flex: none;
+  white-space: nowrap;
 }
 .focusbar .focus-step {
   display: inline-flex;

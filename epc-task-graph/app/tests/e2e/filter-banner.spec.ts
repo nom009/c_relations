@@ -19,11 +19,11 @@ test("フィルタバナー: 絞り込むと内容と件数が明示され、ワ
     s.setFilter({ disciplines: ["E"] });
   });
 
-  // バナーが「絞り込み中 / 工種: E / N件 / すべて表示」を表示。
+  // バナーが「絞り込み中 / 工種: 設計 / N件 / すべて表示」を表示（工種はコードでなく名称）。
   const banner = page.getByTestId("filter-banner");
   await expect(banner).toBeVisible();
   await expect(banner).toContainText("絞り込み中");
-  await expect(banner).toContainText("工種: E");
+  await expect(banner).toContainText("工種: 設計");
   await expect(page.getByTestId("filter-count")).toHaveText(/\d+件/);
 
   // 「すべて表示 ✕」でフィルタ解除 → バナー消える。
