@@ -342,7 +342,8 @@
   z-index: 5;
 }
 .gantt-flag.data {
-  background: #ef4444;
+  /* 白文字とのコントラスト 4.5:1 以上（#ef4444 は 3.8:1 で不足） */
+  background: #dc2626;
 }
 .gantt-flag.now {
   background: #2563eb;
