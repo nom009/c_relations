@@ -585,7 +585,8 @@ export function LeftPanel() {
           id="filter-text"
           data-testid="filter-text"
           type="search"
-          placeholder="名称・WBS・担当・メモ（空白でAND）"
+          placeholder="名称・WBS・担当・メモ"
+          title="空白で区切ると、すべての語を含むタスクに絞ります"
           value={filter.text || ""}
           onChange={(e) =>
             useApp.getState().setFilter({ text: e.target.value || undefined })
