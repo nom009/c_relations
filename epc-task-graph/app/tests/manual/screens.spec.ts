@@ -294,6 +294,7 @@ test("プロジェクト設定・WBS名称・新規プロジェクト", async ({
   const settings = page.getByRole("dialog", { name: "プロジェクト設定" });
   await expect(settings).toBeVisible();
   await shotOf(settings, "settings");
+  await shotOf(settings.locator(".storage-note"), "settings-storage");
 
   await page.getByTestId("settings-wbs-names").click();
   const wbs = page.getByRole("dialog", { name: "WBSの名称" });
