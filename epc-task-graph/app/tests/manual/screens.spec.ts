@@ -84,8 +84,17 @@ function taskId(page: Page, name: string): Promise<string> {
   );
 }
 
-function node(page: Page, name: string) {
-  return page.locator(".react-flow__node", { hasText: name }).first();
+// 縮小時（zoom < 0.4）のノードは名前を描かない簡略表示になるため、テキストではなく ID で探す。
+async function node(page: Page, name: string) {
+  const id = await taskId(page, name);
+  if (!id) throw new Error(`task not found: ${name}`);
+  return page.locator(`.react-flow__node[data-id="${id}"]`);
+}
+
+async function expectGraphNodes(page: Page) {
+  await expect(
+    page.locator(".react-flow__node .task-node, .react-flow__node .lod-node").first(),
+  ).toBeVisible();
 }
 
 // 全体表示のあと、指定位置を中心にマウスホイールで拡大する（縮小しすぎると簡略表示になるため）。
@@ -145,7 +154,7 @@ test("依存関係グラフ", async ({ page }) => {
   await shot(page, "graph-aggregate");
 
   await page.evaluate(() => (window as any).__APP.getState().setExpandLevel(9));
-  await expect(node(page, "基本設計")).toBeVisible();
+  await expectGraphNodes(page);
   await fitAndZoomAt(page, "left");
   await shot(page, "graph");
 
@@ -177,15 +186,16 @@ test("依存関係グラフ", async ({ page }) => {
     s.toggleFocus(id);
   }, focusId);
   await page.getByRole("button", { name: "詳細を閉じる" }).click();
-  await fitAndZoomAt(page, node(page, "配置・配管設計"), -300);
+  await fitAndZoomAt(page, await node(page, "配置・配管設計"), -300);
   await shot(page, "graph-focus");
   await page.evaluate(() => (window as any).__APP.getState().clearFocus());
 
   // つなぐモード
   await page.getByTestId("connect-toggle").click();
   await expect(page.getByTestId("connect-hint")).toBeVisible();
-  await fitAndZoomAt(page, "left");
-  await node(page, "機器発注").click();
+  const order = await node(page, "機器発注");
+  await fitAndZoomAt(page, order);
+  await order.click();
   await expect(page.getByTestId("connect-hint")).toContainText("機器発注");
   await shot(page, "graph-connect");
   await page.getByTestId("connect-toggle").click();
@@ -193,13 +203,13 @@ test("依存関係グラフ", async ({ page }) => {
 
 test("クリティカルパス", async ({ page }) => {
   await openApp(page);
-  await page
-    .getByRole("navigation", { name: "メインナビゲーション" })
-    .getByRole("button", { name: "クリティカルパス" })
-    .click();
+  // クイックアクセスはメインナビゲーション（nav）の外にある。
+  await page.locator("button.nav-item", { hasText: "クリティカルパス" }).click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible();
   await page.evaluate(() => (window as any).__APP.getState().setExpandLevel(9));
-  await expect(page.locator(".task-node.critical").first()).toBeVisible();
+  await expect(
+    page.locator(".task-node.critical, .lod-node.critical").first(),
+  ).toBeVisible();
   await fitAndZoomAt(page, "left", -300);
   await shot(page, "graph-critical");
 });
@@ -224,7 +234,7 @@ test("タスクの追加と詳細パネル", async ({ page }) => {
   );
   const inspector = page.locator(".inspector");
   await expect(inspector).toBeVisible();
-  await fitAndZoomAt(page, node(page, "主要機器の仕様確定"), -300);
+  await fitAndZoomAt(page, await node(page, "主要機器の仕様確定"), -300);
   await shot(page, "inspector");
 
   await inspector.getByRole("tab", { name: /^つながり/ }).click();
