@@ -7,6 +7,8 @@ EPC工程（プラント・建設）の**タスク依存関係をノードグラ
 
 > ブラウザ内（IndexedDB）で完結。ヘッダの「4,000ノードdemo生成」ですぐ体感できます。サーバー不要。
 
+**📘 利用者マニュアル**: [docs/manual/](docs/manual/README.md) — 画面の見方、タスク・依存関係の登録、日程計算、絞り込み、CSV／Excel 連携、ショートカット・FAQ
+
 ---
 
 ## インタフェース再設計版
@@ -71,6 +73,7 @@ npm run test:e2e     # ブラウザテスト（別途ブラウザのインスト
 
 ## 構成
 ```
+docs/manual/                       利用者マニュアル（スクリーンショットは manual-screenshots ワークフローで再生成）
 docs/epc-task-graph-design.md      設計書 v2.0（最終設計・source of truth）
 docs/design-principles.md          デザイン原則（新UI前に必読）
 docs/operations-runbook.md         運用ランブック（バックアップ/復元・障害対応・リリース手順）
