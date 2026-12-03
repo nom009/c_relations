@@ -1,0 +1,43 @@
+name: Manual screenshots
+
+# 利用者マニュアル（docs/manual）の画面キャプチャを撮り直す（手動実行のみ）。
+# 完了後、成果物「manual-images」をダウンロードして docs/manual/images に上書きし、コミットする。
+#   gh workflow run manual-screenshots.yml
+#   gh run download <run-id> -n manual-images -D docs/manual/images
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: epc-task-graph/app
+
+jobs:
+  screenshots:
+    name: Capture manual screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: epc-task-graph/app/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Playwright browser and Japanese fonts
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - name: Capture screenshots
+        env:
+          MANUAL_SHOT_DIR: ${{ github.workspace }}/manual-images
+        run: npx playwright test -c playwright.manual.config.ts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: manual-images
+          path: manual-images
+          retention-days: 14
