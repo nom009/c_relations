@@ -169,7 +169,7 @@ test("依存関係グラフ", async ({ page }) => {
   );
   await page.getByRole("button", { name: "絞り込み", exact: true }).click();
   await expect(page.locator(".filter-drawer")).toBeVisible();
-  await page.getByTestId("details-toggle").click();
+  await page.locator(".filter-drawer").evaluate((el) => el.scrollTo(0, 0));
   await fitAndZoomAt(page, "left", -300);
   await shot(page, "filter-panel");
 
