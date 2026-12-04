@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { advect, bolt, fitNoise, rng, traces, TRACE_H, TRACE_W, type Pt } from '../../src/components/circuitPaths';
+import { advect, bolt, dashLead, fitNoise, rng, traces, TRACE_H, TRACE_W, type Pt } from '../../src/components/circuitPaths';
 
 // "M1 2L3 4..." → サブパスごとの点列
 const subpaths = (d: string): Pt[][] =>
@@ -56,5 +56,12 @@ describe('circuitPaths: 電流の向き（先行→後続）', () => {
     expect(next.slice(1)).toEqual([0.1, -0.2, 0.3]);
     expect(fitNoise(z, 2)).toEqual([0.1, -0.2]);
     expect(fitNoise(z, 6).slice(0, 4)).toEqual(z);
+  });
+
+  it('光の先端は計算済みの破線指定から読める（calc() 表記・区切りの違いも吸収）', () => {
+    expect(dashLead('0px, 0.5px, 1.5px, 3px', '2px')).toBeCloseTo(0);
+    expect(dashLead('0px, 0.5px, 1.5px, 3px', 'calc(1.3px)')).toBeCloseTo(0.7);
+    expect(dashLead('0 0.5 1.5 3', '0.7px')).toBeCloseTo(1.3);
+    expect(dashLead('none', '0px')).toBeNaN();
   });
 });

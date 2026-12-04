@@ -86,6 +86,16 @@ export function bolt(
   return d;
 }
 
+// ---- 光の先端 --------------------------------------------------------------------------------
+// 計算済みの stroke-dasharray / stroke-dashoffset（"0px, 0.5px, 1.5px, 3px" / "calc(1.3px)" など）から、
+// 光の帯の先端位置を返す。帯は「長さ0の線・隙間・光」の3番目なので、先端 = 最初の3要素の和 − dashoffset。
+export function dashLead(dasharray: string, dashoffset: string): number {
+  const num = (s: string) => parseFloat(s.trim().replace(/^calc\(/, ''));
+  const head = dasharray.split(/[\s,]+/).filter(Boolean).slice(0, 3);
+  if (head.length < 3) return NaN;
+  return head.reduce((s, v) => s + num(v), 0) - num(dashoffset);
+}
+
 // ---- ノード上を走る回路（基板配線風: 水平→45°→水平、終端にパッド）---------------------------
 export const TRACE_W = 186;
 export const TRACE_H = 64;

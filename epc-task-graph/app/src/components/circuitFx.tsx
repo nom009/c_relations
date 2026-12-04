@@ -11,7 +11,7 @@ import {
   type ConnectionLineComponentProps,
   type EdgeProps,
 } from '@xyflow/react';
-import { advect, bolt, fitNoise, traces, TRACE_H, TRACE_W, type Pt } from './circuitPaths';
+import { advect, bolt, dashLead, fitNoise, traces, TRACE_H, TRACE_W, type Pt } from './circuitPaths';
 
 const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20,7 +20,7 @@ const reducedMotion = () =>
 function leadOf(el: SVGPathElement | null | undefined): number {
   if (!el) return 1;
   const cs = getComputedStyle(el);
-  const lead = parseFloat(cs.getPropertyValue('--len')) - parseFloat(cs.strokeDashoffset);
+  const lead = dashLead(cs.strokeDasharray, cs.strokeDashoffset);
   return Number.isFinite(lead) ? lead : 1;
 }
 

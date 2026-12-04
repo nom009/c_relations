@@ -437,43 +437,43 @@
   stroke: #f0fff9;
   stroke-width: 1.3;
 }
-/* 起点→終点へ走る光（彗星）。--len は経路全体を1とした長さで、先端（= --len − dashoffset）が
-   0 → 1（到着）→ 1.3 と進む。全レイヤーの先端が揃うので、明るい頭・胴・薄い尾の順に並ぶ。
-   起点から加速して到着し、そのままの速さで終点へ吸い込まれて消える（1回だけ。折り返さない）。 */
+/* 起点→終点へ走る光（彗星）。pathLength=1 の経路で、破線を「長さ0の線・隙間（2 − L）・光の帯（長さ L）」にして
+   全レイヤーの先端を 2 − dashoffset に揃える。dashoffset を 2 → 1（到着）→ 0.7 と送ると先端が 0 → 1 → 1.3 と進み、
+   明るい頭・胴・薄い尾が並んで走る。起点から加速して到着し、そのままの速さで終点へ吸い込まれて消える（1回だけ。折り返さない）。
+   ※ keyframes は数値リテラルのみ（var()/calc() を混ぜると Chromium で補間されず途中で跳ぶ） */
 .cfx-run,
 .cfx-reveal {
-  stroke-dasharray: var(--len) 2;
-  stroke-dashoffset: var(--len);
+  stroke-dashoffset: 2;
   animation: cfxRun var(--cfx-run) cubic-bezier(0.55, 0, 0.8, 0.76) var(--cfx-depart) both;
 }
 @keyframes cfxRun {
-  0% { stroke-dashoffset: var(--len); }
+  0% { stroke-dashoffset: 2; }
   80% {
-    stroke-dashoffset: calc(var(--len) - 1);
+    stroke-dashoffset: 1;
     animation-timing-function: linear;
   }
-  100% { stroke-dashoffset: calc(var(--len) - 1.3); }
+  100% { stroke-dashoffset: 0.7; }
 }
 .cfx-run.tail {
-  --len: 0.3;
+  stroke-dasharray: 0 1.7 0.3 3;
   stroke: rgba(52, 245, 176, 0.5);
   stroke-width: 7;
   filter: blur(1.5px);
 }
 .cfx-run.body {
-  --len: 0.13;
+  stroke-dasharray: 0 1.87 0.13 3;
   stroke: #a7ffe0;
   stroke-width: 3.2;
 }
 .cfx-run.head {
-  --len: 0.035;
+  stroke-dasharray: 0 1.965 0.035 3;
   stroke: #fff;
   stroke-width: 4.6;
   filter: drop-shadow(0 0 5px #34f5b0) drop-shadow(0 0 12px #34f5b0);
 }
 /* 発光（glow/core）は光の通った所まで伸びる（全体を覆う長さ 1.5 の帯を同じ動きで送る） */
 .cfx-reveal {
-  --len: 1.5;
+  stroke-dasharray: 0 0.5 1.5 3;
 }
 /* ドラッグ中の線: 先行→後続の向きに流れ続ける粒（入力側ハンドルから引いたときは .rev で逆向き） */
 .cfx-flow {
@@ -540,9 +540,10 @@
 .lod-node.burst-out::after {
   animation: circuitCharge calc(var(--cfx-depart) * 4) ease-out both;
 }
+/* 終点は光の到着までは光らせない（forwards: 待ち時間中に開始時の発光状態を先取りしない） */
 .task-node.burst-in::after,
 .lod-node.burst-in::after {
-  animation: circuitFlash 0.85s ease-out var(--cfx-arrive) both;
+  animation: circuitFlash 0.85s ease-out var(--cfx-arrive) forwards;
 }
 @keyframes circuitCharge {
   0% {
@@ -652,6 +653,6 @@
   }
   .cfx-run {
     animation: none;
-    stroke-dashoffset: calc(var(--len) - 1);
+    stroke-dashoffset: 1;
   }
 }
