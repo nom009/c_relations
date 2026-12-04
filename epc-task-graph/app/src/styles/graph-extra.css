@@ -396,9 +396,23 @@
   50% { box-shadow: 0 0 0 6px rgba(52, 245, 176, 0), 0 0 14px 2px rgba(52, 245, 176, 0.45); }
 }
 
+/* 時間配分（電流は常に 起点→終点 の一方向）:
+   0 〜 depart: 起点ノードの回路が出力ハンドルへ集まる（起点が充電して光る）
+   depart 〜 arrive: 光（彗星）が接続線を走る。発光と稲妻はその後ろから伸びる
+   arrive 〜: 光が終点へ吸い込まれ、終点ノードが光って入力ハンドルから回路が広がる
+   ※ ストア側の解除（energized 1300ms / burst 1500ms）より前に終わる長さにすること */
+.react-flow {
+  --cfx-depart: 220ms;
+  --cfx-run: 500ms; /* 走行全体。80% で終点に到着し、残りで尾が吸い込まれる */
+  --cfx-arrive: calc(var(--cfx-depart) + var(--cfx-run) * 0.8);
+}
+
 /* 放電（接続直後のエッジ・ドラッグ中の接続線で共用） */
 .circuit-fx {
   pointer-events: none;
+}
+.cfx-probe {
+  visibility: hidden;
 }
 .circuit-fx path {
   fill: none;
@@ -423,22 +437,66 @@
   stroke: #f0fff9;
   stroke-width: 1.3;
 }
-/* 起点→終点へ流れる光（2回） */
-.cfx-pulse {
+/* 起点→終点へ走る光（彗星）。--len は経路全体を1とした長さで、先端（= --len − dashoffset）が
+   0 → 1（到着）→ 1.3 と進む。全レイヤーの先端が揃うので、明るい頭・胴・薄い尾の順に並ぶ。
+   起点から加速して到着し、そのままの速さで終点へ吸い込まれて消える（1回だけ。折り返さない）。 */
+.cfx-run,
+.cfx-reveal {
+  stroke-dasharray: var(--len) 2;
+  stroke-dashoffset: var(--len);
+  animation: cfxRun var(--cfx-run) cubic-bezier(0.55, 0, 0.8, 0.76) var(--cfx-depart) both;
+}
+@keyframes cfxRun {
+  0% { stroke-dashoffset: var(--len); }
+  80% {
+    stroke-dashoffset: calc(var(--len) - 1);
+    animation-timing-function: linear;
+  }
+  100% { stroke-dashoffset: calc(var(--len) - 1.3); }
+}
+.cfx-run.tail {
+  --len: 0.3;
+  stroke: rgba(52, 245, 176, 0.5);
+  stroke-width: 7;
+  filter: blur(1.5px);
+}
+.cfx-run.body {
+  --len: 0.13;
+  stroke: #a7ffe0;
+  stroke-width: 3.2;
+}
+.cfx-run.head {
+  --len: 0.035;
   stroke: #fff;
-  stroke-width: 4;
-  stroke-dasharray: 0.12 1;
-  stroke-dashoffset: 0.12;
+  stroke-width: 4.6;
   filter: drop-shadow(0 0 5px #34f5b0) drop-shadow(0 0 12px #34f5b0);
-  animation: cfxPulse 0.42s cubic-bezier(0.5, 0, 0.6, 1) 0.06s 2 both;
 }
-@keyframes cfxPulse {
-  from { stroke-dashoffset: 0.12; }
-  to { stroke-dashoffset: -1; }
+/* 発光（glow/core）は光の通った所まで伸びる（全体を覆う長さ 1.5 の帯を同じ動きで送る） */
+.cfx-reveal {
+  --len: 1.5;
 }
+/* ドラッグ中の線: 先行→後続の向きに流れ続ける粒（入力側ハンドルから引いたときは .rev で逆向き） */
+.cfx-flow {
+  stroke: #eafff6;
+  stroke-width: 2.4;
+  stroke-dasharray: 2 16;
+  filter: drop-shadow(0 0 3px #34f5b0);
+  animation: cfxFlow 0.5s linear infinite;
+}
+.cfx-flow.rev {
+  animation-direction: reverse;
+}
+@keyframes cfxFlow {
+  from { stroke-dashoffset: 18; }
+  to { stroke-dashoffset: 0; }
+}
+/* 接続線そのものは光が届いた瞬間に緑（通電）へ確定する（到着までは元の色のまま）。アニメーションはインライン style より優先される */
 .react-flow__edge.energized .react-flow__edge-path {
-  stroke: #10b981 !important;
   stroke-width: 2 !important;
+  animation: cfxBase 0.2s ease-out var(--cfx-arrive) both;
+}
+@keyframes cfxBase {
+  to { stroke: #10b981; }
 }
 .react-flow__edge.energized .circuit-fx {
   animation: cfxLife 1.25s ease-out forwards;
@@ -456,7 +514,8 @@
   stroke-width: 14;
 }
 
-/* 両端ノード: 起点（out）は即座に、終点（in）は光が届く頃に発光し、基板配線状の回路が走る */
+/* 両端ノード: 起点（out）は充電するように光って出発の瞬間に最も明るくなり、
+   終点（in）は光が届いた瞬間に発光する。どちらも基板配線状の回路が走る */
 .task-node.burst-out,
 .task-node.burst-in,
 .lod-node.burst-out,
@@ -475,11 +534,34 @@
   inset: -2px;
   border-radius: inherit;
   pointer-events: none;
-  animation: circuitFlash 0.95s ease-out both;
+}
+/* 25% = 出発（--cfx-depart）で最大 */
+.task-node.burst-out::after,
+.lod-node.burst-out::after {
+  animation: circuitCharge calc(var(--cfx-depart) * 4) ease-out both;
 }
 .task-node.burst-in::after,
 .lod-node.burst-in::after {
-  animation-delay: 0.42s;
+  animation: circuitFlash 0.85s ease-out var(--cfx-arrive) both;
+}
+@keyframes circuitCharge {
+  0% {
+    opacity: 0.5;
+    box-shadow:
+      0 0 0 1px rgba(52, 245, 176, 0.6),
+      0 0 8px 1px rgba(52, 245, 176, 0.35);
+  }
+  25% {
+    opacity: 1;
+    box-shadow:
+      0 0 0 1.5px #34f5b0,
+      0 0 18px 4px rgba(52, 245, 176, 0.9),
+      0 0 38px 12px rgba(16, 185, 129, 0.45);
+  }
+  100% {
+    opacity: 0;
+    box-shadow: 0 0 0 0 rgba(52, 245, 176, 0);
+  }
 }
 @keyframes circuitFlash {
   0% {
@@ -494,8 +576,10 @@
     box-shadow: 0 0 0 0 rgba(52, 245, 176, 0);
   }
 }
+/* 配線は path の始点→終点の向きに描く（out: 内部の端子→出力ハンドル、in: 入力ハンドル→内部の端子） */
 .circuit-trace {
   --base: 0ms;
+  --life: 1.05s;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -503,10 +587,11 @@
   overflow: visible;
   pointer-events: none;
   z-index: 3;
-  animation: ctLife 1.05s ease-out var(--base) both;
+  animation: ctLife var(--life) ease-out var(--base) both;
 }
 .circuit-trace.in {
-  --base: 420ms;
+  --base: var(--cfx-arrive);
+  --life: 0.85s;
 }
 @keyframes ctLife {
   0%, 65% { opacity: 1; }
@@ -514,7 +599,7 @@
 }
 .ct-shade {
   fill: #052e22;
-  animation: ctShade 1.05s ease-out var(--base) both;
+  animation: ctShade var(--life) ease-out var(--base) both;
 }
 @keyframes ctShade {
   0% { opacity: 0; }
@@ -531,7 +616,12 @@
   stroke-dasharray: 1 1;
   stroke-dashoffset: 1;
   filter: drop-shadow(0 0 2px #34f5b0) drop-shadow(0 0 5px rgba(52, 245, 176, 0.9));
-  animation: ctDraw 0.3s cubic-bezier(0.3, 0, 0.4, 1) calc(var(--base) + var(--d)) both;
+  animation: ctDraw 0.26s cubic-bezier(0.3, 0, 0.4, 1) calc(var(--base) + var(--d)) both;
+}
+/* 起点: 出発までに出力ハンドルへ加速しながら集まりきる */
+.circuit-trace.out .ct-line {
+  animation-duration: 0.18s;
+  animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
 }
 @keyframes ctDraw {
   to { stroke-dashoffset: 0; }
@@ -539,15 +629,29 @@
 .ct-pad {
   fill: #eafff6;
   filter: drop-shadow(0 0 3px #34f5b0);
-  animation: ctPad 0.25s ease-out calc(var(--base) + var(--d) + 260ms) both;
+  animation: ctPad 0.25s ease-out calc(var(--base) + var(--d) + 230ms) both;
+}
+/* 起点では端子が先に灯り、そこから配線が出力ハンドルへ伸びる */
+.circuit-trace.out .ct-pad {
+  animation-delay: calc(var(--base) + var(--d));
+  animation-duration: 0.12s;
 }
 @keyframes ctPad {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+/* 動きを減らす設定: 走る演出は止め、発光は全体に表示。光は終点に着いた位置で静止させ（明るい頭が終点側）、向きを示す */
 @media (prefers-reduced-motion: reduce) {
-  .cfx-pulse,
+  .cfx-flow,
   .circuit-trace {
     display: none;
+  }
+  .cfx-reveal {
+    animation: none;
+    stroke-dasharray: none;
+  }
+  .cfx-run {
+    animation: none;
+    stroke-dashoffset: calc(var(--len) - 1);
   }
 }

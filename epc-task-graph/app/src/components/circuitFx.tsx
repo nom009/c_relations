@@ -1,6 +1,7 @@
 // ============================================================================
-// 接続エフェクト「魔術回路」: 接続線に走る放電（ジグザグの稲妻が明滅）＋起点→終点へ流れる光、
-// 両端ノードには基板配線のような回路が走って発光する。ドラッグ中の接続線も放電させる。
+// 接続エフェクト「魔術回路」: 起点ノードの回路が出力ハンドルに集まり → 光（彗星）が接続線を起点→終点へ走り →
+// 終点に吸い込まれて終点ノードに回路が広がる。接続線の稲妻は光の届いた所まで伸び、揺らぎも下流へ流れる。
+// 電流は常に「先行→後続」の一方向に見せる（幾何は circuitPaths.ts、時間配分は graph-extra.css の --cfx-*）。
 // ============================================================================
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import {
@@ -10,45 +11,31 @@ import {
   type ConnectionLineComponentProps,
   type EdgeProps,
 } from '@xyflow/react';
+import { advect, bolt, fitNoise, traces, TRACE_H, TRACE_W, type Pt } from './circuitPaths';
 
 const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-type Pt = [number, number];
-
-// 経路に沿って垂直方向へランダムに揺らした稲妻（端点は固定）。branch で短い枝分かれを足す。
-function bolt(pts: Pt[], amp: number, branch: boolean): string {
-  const n = pts.length - 1;
-  const out: Pt[] = [];
-  let d = '';
-  for (let i = 0; i <= n; i++) {
-    const [x, y] = pts[i];
-    const [ax, ay] = pts[Math.max(0, i - 1)];
-    const [bx, by] = pts[Math.min(n, i + 1)];
-    const l = Math.hypot(bx - ax, by - ay) || 1;
-    const o = (Math.random() * 2 - 1) * amp * Math.sin((Math.PI * i) / n);
-    const p: Pt = [x - ((by - ay) / l) * o, y + ((bx - ax) / l) * o];
-    out.push(p);
-    d += (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
-  }
-  if (branch && n > 6) {
-    for (let k = 0; k < 2; k++) {
-      let [x, y] = out[1 + Math.floor(Math.random() * (n - 2))];
-      const a = Math.random() * Math.PI * 2;
-      d += `M${x.toFixed(1)} ${y.toFixed(1)}`;
-      for (let s = 0; s < 3; s++) {
-        x += Math.cos(a + (Math.random() - 0.5) * 1.4) * amp * 1.3;
-        y += Math.sin(a + (Math.random() - 0.5) * 1.4) * amp * 1.3;
-        d += `L${x.toFixed(1)} ${y.toFixed(1)}`;
-      }
-    }
-  }
-  return d;
+// 電流の先端（0..1）。.cfx-reveal の CSS アニメーション（stroke-dashoffset）から読むので、光の走行と常に同期する。
+function leadOf(el: SVGPathElement | null | undefined): number {
+  if (!el) return 1;
+  const cs = getComputedStyle(el);
+  const lead = parseFloat(cs.getPropertyValue('--len')) - parseFloat(cs.strokeDashoffset);
+  return Number.isFinite(lead) ? lead : 1;
 }
 
-// 描画済みの経路 <path> をサンプリングし、稲妻を一定間隔で作り直して明滅させる。
-function useLightning(ref: RefObject<SVGPathElement | null>, d: string, count: number, amp: number) {
+// 経路 <path> をサンプリングし、稲妻を一定間隔で作り直して明滅させる。
+// 揺らぎは電流の向き（rev なら経路の逆向き）へ流し、leadRef があれば電流の先端より先には描かない。
+function useLightning(
+  ref: RefObject<SVGPathElement | null>,
+  d: string,
+  count: number,
+  amp: number,
+  rev: boolean,
+  leadRef?: RefObject<SVGPathElement | null>,
+) {
   const [arcs, setArcs] = useState<string[]>([]);
+  const noiseRef = useRef<number[][]>([]);
   useEffect(() => {
     const el = ref.current;
     const total = el?.getTotalLength() ?? 0;
@@ -59,31 +46,55 @@ function useLightning(ref: RefObject<SVGPathElement | null>, d: string, count: n
       const p = el.getPointAtLength((total * i) / n);
       pts.push([p.x, p.y]);
     }
-    const gen = () => setArcs(Array.from({ length: count }, (_, k) => bolt(pts, amp * (k ? 0.55 : 1), k === 0)));
+    if (rev) pts.reverse(); // 点列は常に電流の向き（上流→下流）
+    const still = reducedMotion();
+    let noise = Array.from({ length: count }, (_, k) => fitNoise(noiseRef.current[k], n + 1));
+    const gen = () => {
+      noiseRef.current = noise;
+      const reach = still || !leadRef ? 1 : leadOf(leadRef.current);
+      setArcs(noise.map((z, k) => bolt(pts, z, amp * (k ? 0.55 : 1), reach, k === 0)));
+    };
     gen();
-    if (reducedMotion()) return;
-    const iv = setInterval(gen, 55);
+    if (still) return;
+    const iv = setInterval(() => {
+      noise = noise.map((z) => advect(z));
+      gen();
+    }, 45);
     return () => clearInterval(iv);
-  }, [ref, d, count, amp]);
+  }, [ref, d, count, amp, rev, leadRef]);
   return arcs;
 }
 
-function Discharge({ d, count, amp, pulse }: { d: string; count: number; amp: number; pulse?: boolean }) {
+// run: 接続直後のエッジ用。起点→終点へ光（彗星: 尾・胴・頭）が1回走り、発光と稲妻はその後ろから伸びる。
+// それ以外（ドラッグ中の線）は、先行→後続の向きに粒が流れ続ける（rev で逆向き）。
+function Discharge({ d, count, amp, run = false, rev = false }: { d: string; count: number; amp: number; run?: boolean; rev?: boolean }) {
   const ref = useRef<SVGPathElement>(null);
-  const arcs = useLightning(ref, d, count, amp);
+  const leadRef = useRef<SVGPathElement>(null);
+  const arcs = useLightning(ref, d, count, amp, rev, run ? leadRef : undefined);
+  const reveal = run ? 'cfx-reveal ' : '';
+  const len = run ? 1 : undefined;
   return (
     <g className="circuit-fx">
-      <path ref={ref} d={d} className="cfx-glow" />
+      <path ref={ref} d={d} className="cfx-probe" />
+      <path d={d} pathLength={len} className={reveal + 'cfx-glow'} />
       {arcs.map((a, i) => (
         <path key={i} d={a} className={i ? 'cfx-arc thin' : 'cfx-arc'} />
       ))}
-      <path d={d} className="cfx-core" />
-      {pulse ? <path d={d} className="cfx-pulse" pathLength={1} /> : null}
+      <path ref={leadRef} d={d} pathLength={len} className={reveal + 'cfx-core'} />
+      {run ? (
+        <>
+          <path d={d} pathLength={1} className="cfx-run tail" />
+          <path d={d} pathLength={1} className="cfx-run body" />
+          <path d={d} pathLength={1} className="cfx-run head" />
+        </>
+      ) : (
+        <path d={d} className={'cfx-flow' + (rev ? ' rev' : '')} />
+      )}
     </g>
   );
 }
 
-// 接続直後のエッジ（type: 'circuit'）。通常の smoothstep と同じ経路に放電を重ねる。
+// 接続直後のエッジ（type: 'circuit'）。通常の smoothstep と同じ経路（起点→終点）に放電を重ねる。
 export const CircuitEdge = memo(function CircuitEdge(p: EdgeProps) {
   const [d, labelX, labelY] = getSmoothStepPath(p);
   return (
@@ -98,12 +109,13 @@ export const CircuitEdge = memo(function CircuitEdge(p: EdgeProps) {
         labelY={labelY}
         interactionWidth={p.interactionWidth}
       />
-      <Discharge d={d} count={3} amp={7} pulse />
+      <Discharge d={d} count={3} amp={7} run />
     </>
   );
 });
 
 // ドラッグ中の接続線。接続可能な相手に重なると放電が強まる。
+// 入力側（target）ハンドルから引いたときはポインタ側が先行タスクなので、電流はポインタ→掴んだハンドルへ流す。
 export function CircuitConnectionLine({
   fromX,
   fromY,
@@ -112,6 +124,7 @@ export function CircuitConnectionLine({
   fromPosition,
   toPosition,
   connectionStatus,
+  fromHandle,
 }: ConnectionLineComponentProps) {
   const [d] = getBezierPath({
     sourceX: fromX,
@@ -122,59 +135,20 @@ export function CircuitConnectionLine({
     targetPosition: toPosition,
   });
   const valid = connectionStatus === 'valid';
+  const rev = fromHandle?.type === 'target';
   return (
     <g className={'circuit-line' + (valid ? ' valid' : '')}>
-      <Discharge d={d} count={valid ? 3 : 2} amp={valid ? 8 : 5} />
+      <Discharge d={d} count={valid ? 3 : 2} amp={valid ? 8 : 5} rev={rev} />
     </g>
   );
 }
 
-// ---- ノード上を走る回路（基板配線風: 水平→45°→水平、終端にパッド）---------------------------
-const W = 186;
-const H = 64;
-
-function rng(seed: string) {
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
-  return () => {
-    h = Math.imul(h ^ (h >>> 15), 2246822507);
-    h = Math.imul(h ^ (h >>> 13), 3266489909);
-    return ((h ^= h >>> 16) >>> 0) / 4294967296;
-  };
-}
-
-type Trace = { d: string; pad: Pt; delay: number };
-
-function traces(seed: string, dir: 'out' | 'in'): Trace[] {
-  const r = rng(seed + dir);
-  const sx = dir === 'out' ? -1 : 1; // 接続した側の辺から内側へ伸ばす
-  const lanes = [7, 15, 24, 32, 40, 49, 57];
-  return lanes.map((lane, i) => {
-    let x = dir === 'out' ? W : 0;
-    let y = H / 2;
-    let d = `M${x} ${y}`;
-    const to = (nx: number, ny: number) => {
-      x = Math.min(W - 6, Math.max(6, nx));
-      y = Math.min(H - 5, Math.max(5, ny));
-      d += `L${x.toFixed(1)} ${y.toFixed(1)}`;
-    };
-    to(x + sx * (5 + r() * 12), y);
-    to(x + sx * Math.abs(lane - y), lane);
-    to(x + sx * (18 + r() * 70), y);
-    if (r() < 0.65) {
-      const ny = y + (r() < 0.5 ? -1 : 1) * (4 + r() * 6);
-      to(x + sx * Math.abs(ny - y), ny);
-      to(x + sx * (8 + r() * 40), y);
-    }
-    return { d, pad: [x, y], delay: i * 28 + r() * 40 };
-  });
-}
-
+// ---- ノード上を走る回路（基板配線風）。out は出力ハンドルへ集まり、in は入力ハンドルから広がる ----
 export const CircuitTrace = memo(function CircuitTrace({ seed, dir }: { seed: string; dir: 'out' | 'in' }) {
   const ts = useMemo(() => traces(seed, dir), [seed, dir]);
   return (
-    <svg className={'circuit-trace ' + dir} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
-      <rect className="ct-shade" width={W} height={H} />
+    <svg className={'circuit-trace ' + dir} viewBox={`0 0 ${TRACE_W} ${TRACE_H}`} preserveAspectRatio="none" aria-hidden>
+      <rect className="ct-shade" width={TRACE_W} height={TRACE_H} />
       {ts.map((t, i) => {
         const style = { '--d': t.delay + 'ms' } as CSSProperties;
         return (
