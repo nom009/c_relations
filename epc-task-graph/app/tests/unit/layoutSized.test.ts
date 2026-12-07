@@ -75,4 +75,17 @@ describe('layoutSized: 表示専用の自動配置', () => {
       expect(pos[s.id].x >= chainRight || pos[s.id].y >= chainBottom).toBe(true);
     }
   });
+
+  it('大きな分岐で縦に長くなる成分は、列を上詰めにして targetHeight 以内の複数列に折る', () => {
+    const hub = { id: 'h', w: 160, h: 40 };
+    const kids = Array.from({ length: 40 }, (_, i) => ({ id: 'k' + i, w: 186, h: 72 }));
+    const edges = kids.map((k) => ({ source: 'h', target: k.id }));
+    const pos = layoutSized([hub, ...kids], edges, { targetWidth: 5000, targetHeight: 600 });
+    expect(pos.h.y).toBe(0);
+    for (const k of kids) {
+      expect(pos[k.id].y + k.h).toBeLessThanOrEqual(600);
+      expect(pos[k.id].x).toBeGreaterThan(pos.h.x + hub.w);
+    }
+    expect(new Set(kids.map((k) => pos[k.id].x)).size).toBeGreaterThan(1);
+  });
 });

@@ -358,13 +358,15 @@ export function CanvasArea() {
     }
     let cache = autoCache.current;
     if (!cache || cache.key !== layoutKey) {
-      // 1 段の目安幅＝読める倍率で画面に収まる幅（画面が見えていないときは既定値）。再配置のキーには含めない。
+      // 1 段の目安幅・1 列の目安高さ＝読める倍率で画面に収まる大きさ（画面が見えていないときは既定値）。再配置のキーには含めない。
       const cw = areaRef.current?.clientWidth ?? 0;
+      const ch = areaRef.current?.clientHeight ?? 0;
       const targetWidth = cw < 200 ? 1000 : Math.max(600, (cw - 2 * FIT_PAD) / READABLE_ZOOM);
+      const targetHeight = ch < 200 ? 1200 : Math.max(500, (ch - 2 * FIT_PAD - TOP_OVERLAY) / READABLE_ZOOM);
       const pos = layoutSized(
         vnodes.map((n) => ({ id: n.id, ...autoNodeSize(n) })),
         derived.visibleEdges,
-        { targetWidth },
+        { targetWidth, targetHeight },
       );
       const bounds: AutoBounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
       for (const n of vnodes) {

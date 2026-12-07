@@ -41,8 +41,13 @@ export interface SizedNode {
 export interface SizedLayoutOptions {
   // 1 段の目安幅(px)。有限値のとき、横に長い流れは段に折り返し、孤立ノードや成分は棚詰めでこの幅に収める。
   targetWidth?: number;
+  // 1 列の目安の高さ(px)。有限値のとき、これより縦に長い成分は列を上詰めにし、長い列は複数列に折る。
+  targetHeight?: number;
 }
 
+const RANK_GAP = 80; // ランク列どうしの横間隔（dagre の ranksep と同じ）
+const NODE_GAP = 40; // 同じ列のノードの縦間隔（dagre の nodesep と同じ）
+const SUBCOL_GAP = 40; // 長い列を折った列どうしの横間隔
 const BAND_GAP = 100; // 折り返した段どうしの縦間隔
 const COMP_GAP = 80; // つながりのまとまり（成分）どうしの間隔
 const SINGLE_GAP_X = 40; // 孤立ノードのセル間隔（横）
@@ -109,8 +114,8 @@ interface Band {
   bottom: number;
 }
 
-// 横に長い成分を、同じ段（ランク列）の集まりごとに width 以内へ折り返して縦に積む。
-function wrapBands(items: Placed[], width: number): void {
+// 配置済みノードをランク列（左→右）に分ける。
+function rankColumns(items: readonly Placed[]): Placed[][] {
   const colMap = new Map<number, Placed[]>();
   for (const it of items) {
     const key = Math.round(it.x + it.w / 2); // LR では同じ段のノードは中心 x が揃う
@@ -118,9 +123,39 @@ function wrapBands(items: Placed[], width: number): void {
     if (col) col.push(it);
     else colMap.set(key, [it]);
   }
+  return [...colMap.entries()].sort((a, b) => a[0] - b[0]).map(([, col]) => col);
+}
+
+// 縦に長い成分（大きな分岐・合流）は、dagre の縦位置揃えで空白だらけの長い列になるため、
+// 列の順序（交差を減らした並び）を保ったまま上詰めにし、height を超える列は複数列に折る。
+function compactColumns(items: Placed[], height: number): void {
+  let x = 0;
+  for (const col of rankColumns(items)) {
+    col.sort((a, b) => a.y - b.y);
+    let total = -NODE_GAP;
+    for (const it of col) total += it.h + NODE_GAP;
+    const per = Math.ceil(col.length / Math.max(1, Math.ceil(total / height)));
+    for (let s = 0; s < col.length; s += per) {
+      const chunk = col.slice(s, s + per);
+      let cw = 0;
+      for (const it of chunk) cw = Math.max(cw, it.w);
+      let y = 0;
+      for (const it of chunk) {
+        it.x = x + (cw - it.w) / 2;
+        it.y = y;
+        y += it.h + NODE_GAP;
+      }
+      x += cw + SUBCOL_GAP;
+    }
+    x += RANK_GAP - SUBCOL_GAP;
+  }
+}
+
+// 横に長い成分を、同じ段（ランク列）の集まりごとに width 以内へ折り返して縦に積む。
+function wrapBands(items: Placed[], width: number): void {
   const bands: Band[] = [];
   let cur: Band | undefined;
-  for (const [, col] of [...colMap.entries()].sort((a, b) => a[0] - b[0])) {
+  for (const col of rankColumns(items)) {
     let left = Infinity;
     let right = -Infinity;
     let top = Infinity;
@@ -191,6 +226,8 @@ export function layoutSized(
   if (nodes.length === 0) return pos;
   const rawW = opts?.targetWidth;
   const T = typeof rawW === 'number' && Number.isFinite(rawW) ? rawW : undefined;
+  const rawH = opts?.targetHeight;
+  const TH = typeof rawH === 'number' && Number.isFinite(rawH) && rawH > 0 ? rawH : undefined;
 
   const index = new Map<string, number>();
   nodes.forEach((n, i) => {
@@ -244,6 +281,10 @@ export function layoutSized(
       groupEdges.get(root) ?? [],
     );
     let box = bboxOf(items);
+    if (TH !== undefined && box.h > TH) {
+      compactColumns(items, TH);
+      box = bboxOf(items);
+    }
     if (T !== undefined && box.w > T) {
       wrapBands(items, T);
       box = bboxOf(items);
