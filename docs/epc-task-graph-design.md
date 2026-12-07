@@ -212,7 +212,7 @@ styles/    機能別CSS（base/nodes/panels/graph-extra/table/gantt/search）
 | `wbs` | WBSツリー構築・自然順比較・プレフィックス判定・名称ラベル（`wbsLabel`/`wbsCodesWithAncestors`）。 |
 | `validate` | 意味検証（ID一意・参照整合・DAG・milestone/progress 制約）。 |
 | `seed` | 決定的乱数（mulberry32）による4,000ノードデモ生成。**実プロジェクトに近い疎密度**（担当・依存を工区内に集中）で、「まず絞る」の効果が一目で伝わるようにする。性能受入は密度1.5を明示指定。 |
-| `mspdi` | MS Project XML の往復（`toMspdi`/`fromMspdi`）。 |
+| `mspdi` | MS Project XML の書出し（`toMspdi`）と取込（`parseMspdi`→`buildMspdiImport`・日付一致の確認 `checkMspdiDates`）。 |
 
 ---
 
@@ -309,10 +309,21 @@ interface GraphDoc {
   Start/Finish（CPM 由来）。WBS の各階層は要約タスク（Summary=1・OutlineLevel=階層の深さ）として
   配下タスクの直前にアウトライン順（自然順）で書き出す。名前は WBS 名称、未設定なら `WBS <コード>`。
   タスクの UID は文書順、要約タスクの UID はその後ろに振る。
-- **fromMspdi**：要約タスク（Summary=1）はタスクにせず、その WBS コードと名前を WBS 名称として取込
-  （プロジェクト要約 UID0 と、名前がプレースホルダ `WBS <コード>` のものは除く）・Duration の h/8 日換算・
-  LinkLag 換算・XMLエスケープ往復。取込は空ドキュメント化→検証→ロード→全体整列。
-- 進捗（実績開始/完了・進捗率）とベースライン0も往復する。今後の拡張：リソース（担当）・カレンダーのマッピング。
+- **取込（parseMspdi → buildMspdiImport → 確認ダイアログ → 適用）**：
+  - **parseMspdi**：XML を中間表現へ（タスク・リンク・カレンダー・カスタム項目・リソース割当・WBS 最上位）。
+    要約タスク（Summary=1）はタスクにせず、その WBS コードと名前を WBS 名称として取込（プロジェクト要約 UID0 と、
+    名前がプレースホルダ `WBS <コード>` のものは除く）。非アクティブ/空行/他プロジェクトリンクは除外。
+    カレンダーはプロジェクトの CalendarUID（無ければ基準カレンダー）の稼働曜日と休日例外（期間・日単位の繰り返し）。
+  - **buildMspdiImport**：所要は MinutesPerDay で稼働日換算（経過指定は MS の開始〜終了の稼働日数）。
+    MS Project の日付を再現するため、未着手タスクのラグは「先行の MS 日付 + 稼働日ラグ」が本アプリの暦日ラグで
+    同じ稼働日になる値へ換算し、期間付きマイルストーンは 0 日にして FF/SF の後続側を補正する。
+    要約タスクへの依存は配下の作業タスクへ展開（先行: FS/FF=全配下・SS/SF=最早開始、後続: FS/SS=全配下・FF/SF=最遅終了。
+    1リンク 2,000 ペア超は除外）。同一ペアは直接リンク優先で1本化。展開で循環が生じた分は除き、元から循環していれば
+    経路を返して取込不可。担当はカスタム項目/リソースから選択、他のカスタム項目はメモへ。工種は WBS 最上位ごと。
+  - **checkMspdiDates**：変換結果を CPM で計算し、MS Project の開始/終了と一致するタスク数を確認ダイアログに表示。
+  - 適用は空ドキュメント化（基準日・カレンダー・WBS名称）→ID振り直し→検証→ロード→全体整列。新しいプロジェクトとして
+    作るため、同じファイルの再取込は別プロジェクトになる（UID による差分更新は未対応）。
+- 進捗（実績開始/完了・進捗率）とベースライン0も往復する。今後の拡張：再取込の差分更新、リソース（工数）のマッピング。
 
 ---
 
@@ -359,7 +370,7 @@ interface GraphDoc {
 
 ### 今後
 
-- **MSPDI 拡張**：リソース（担当）・カレンダーのマッピング。
+- **MSPDI 拡張**：再取込時の UID による差分更新、リソース（工数・コスト）のマッピング、期間別稼働週（WorkWeeks）。
 - **CSV 取込**：Excel からの実データ投入（実運用の最後の障壁）。
 - **Azure 本番化**（実装済み・`VITE_STORAGE=api` のビルド）：SWA + Functions + Azure SQL + Entra ID。ApiRepository を Repository 抽象に差す。
   権限はプロジェクト単位（owner/editor/viewer）。API 契約は `app/src/storage/apiContract.ts`、手順は `docs/azure-deployment.md`。

@@ -52,6 +52,7 @@ test("通常操作（編集・表示切替・書出し/取込）で外部へ通�
     page.getByRole("button", { name: /MS Project XMLを書き出す/ }).click(),
   ]);
   await page.getByTestId("mspdi-file").setInputFiles((await download.path())!);
+  await page.getByTestId("mspdi-import-apply").click();
   await expect
     .poll(() =>
       page.evaluate(() =>

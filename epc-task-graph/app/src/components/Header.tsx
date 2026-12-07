@@ -9,9 +9,10 @@ import { modKey, modShiftKey } from "./keyboard";
 import { selectCpm } from "../store/selectors";
 import { downloadJson } from "../store/backup";
 import { useSelectedTask } from "../store/hooks";
-import { validateDoc, parseDoc, cloneDocWithNewIds, wbsPath, toMspdi, fromMspdi, emptyDoc, migrateDoc, repairDoc, toCsv, fromCsv, csvTemplate, decodeCsvBytes, planCsvMerge, type CsvImportResult, type CsvMergePlan } from "../domain";
+import { validateDoc, parseDoc, cloneDocWithNewIds, wbsPath, toMspdi, parseMspdi, emptyDoc, migrateDoc, repairDoc, toCsv, fromCsv, csvTemplate, decodeCsvBytes, planCsvMerge, type CsvImportResult, type CsvMergePlan, type MspdiImportResult, type MspdiParsed } from "../domain";
 import { MessageListDialog } from "./workspace/MessageListDialog";
 import { CsvMergeDialog } from "./workspace/CsvMergeDialog";
+import { MspdiImportDialog } from "./workspace/MspdiImportDialog";
 
 // UTF-8(BOM付き) で保存する＝Excel でダブルクリックしても文字化けしない。
 function downloadCsv(text: string, filename: string) {
@@ -262,6 +263,7 @@ export function Header({
   const csvRef = useRef<HTMLInputElement>(null);
   const csvUpdateRef = useRef<HTMLInputElement>(null);
   const [csvDialog, setCsvDialog] = useState<CsvDialogState | null>(null);
+  const [mspdiDialog, setMspdiDialog] = useState<{ fileName: string; parsed: MspdiParsed } | null>(null);
 
   // ---- CSV（Excel）連携: 標準テンプレート列。新規プロジェクト作成と、現在のプロジェクトの更新（ID照合）----
   const doCsvTemplate = () => downloadCsv(csvTemplate(), "タスク取込テンプレート.csv");
@@ -399,37 +401,17 @@ export function Header({
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
+  // MS Project XML を解析して確認ダイアログを開く（取込は「取り込む」で新しいプロジェクトとして実行）。
   const doImportMspdi = (file: File) => {
     const reader = new FileReader();
-    reader.onload = async () => {
+    reader.onload = () => {
       try {
-        const { tasks, dependencies, wbsNames } = fromMspdi(reader.result as string);
-        if (!tasks.length) {
+        const parsed = parseMspdi(reader.result as string);
+        if (!parsed.leafCount) {
           useApp.getState().showToast("MSPDIにタスクが見つかりません", true);
           return;
         }
-        const base = emptyDoc();
-        if (Object.keys(wbsNames).length) base.project.wbsNames = wbsNames;
-        const doc = cloneDocWithNewIds(
-          { ...base, tasks, dependencies },
-          "MSPDI取込 " + new Date().toISOString().slice(0, 10),
-        );
-        const v = validateDoc(doc);
-        if (!v.ok) {
-          useApp
-            .getState()
-            .showToast(
-              "取込検証エラー: " + v.errors.slice(0, 2).join(" / "),
-              true,
-            );
-          return;
-        }
-        if (!(await flushPersistence().then(() => true, () => false))) return;
-        useApp.getState().loadDoc(doc);
-        useApp.getState().layoutAll(); // 位置(0,0)を左→右DAGへ整列
-        useApp
-          .getState()
-          .showToast("MSPDIを取り込みました（" + tasks.length + "タスク）");
+        setMspdiDialog({ fileName: file.name, parsed });
       } catch {
         useApp.getState().showToast("MSPDI解析に失敗しました", true);
       }
@@ -437,6 +419,29 @@ export function Header({
     reader.onerror = () =>
       useApp.getState().showToast("ファイルを読み込めませんでした", true);
     reader.readAsText(file);
+  };
+  const applyMspdiImport = async (r: MspdiImportResult, name: string) => {
+    const app = () => useApp.getState();
+    const base = emptyDoc();
+    base.project = { ...base.project, dataDate: r.dataDate, calendarId: r.calendar.id };
+    if (Object.keys(r.wbsNames).length) base.project.wbsNames = r.wbsNames;
+    base.calendars = [r.calendar];
+    const doc = cloneDocWithNewIds(
+      { ...base, tasks: r.tasks, dependencies: r.dependencies },
+      name || "MSPDI取込 " + new Date().toISOString().slice(0, 10),
+    );
+    const v = validateDoc(doc);
+    if (!v.ok) {
+      app().showToast("取込検証エラー: " + v.errors.slice(0, 2).join(" / "), true);
+      return;
+    }
+    if (!(await flushPersistence().then(() => true, () => false))) return;
+    setMspdiDialog(null);
+    app().loadDoc(doc);
+    app().layoutAll(); // 位置(0,0)を左→右DAGへ整列
+    app().showToast(
+      `MS Project XMLを取り込みました（${doc.tasks.length}タスク・${doc.dependencies.length}依存）`,
+    );
   };
 
   const doExport = () => downloadJson(useApp.getState().toDoc());
@@ -591,6 +596,15 @@ export function Header({
           warningCount={csvDialog.imported.warnings.length}
           onApply={() => applyCsvUpdate(csvDialog.imported)}
           onClose={() => setCsvDialog(null)}
+        />
+      ) : null}
+      {mspdiDialog ? (
+        <MspdiImportDialog
+          fileName={mspdiDialog.fileName}
+          parsed={mspdiDialog.parsed}
+          by={useApp.getState().me}
+          onApply={(r, name) => void applyMspdiImport(r, name)}
+          onClose={() => setMspdiDialog(null)}
         />
       ) : null}
       <input

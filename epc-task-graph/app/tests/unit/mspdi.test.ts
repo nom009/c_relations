@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { toMspdi, fromMspdi, makeTask, makeDep, emptyDoc, computeCpm, type GraphDoc } from '../../src/domain';
+import {
+  toMspdi,
+  fromMspdi,
+  parseMspdi,
+  buildMspdiImport,
+  checkMspdiDates,
+  guessDiscipline,
+  makeTask,
+  makeDep,
+  emptyDoc,
+  computeCpm,
+  type GraphDoc,
+} from '../../src/domain';
+import { MSPDI_SAMPLE } from '../fixtures/mspdiSample';
 
 function docWith(tasks: ReturnType<typeof makeTask>[], deps: ReturnType<typeof makeDep>[]): GraphDoc {
   const d = emptyDoc('T');
@@ -215,5 +228,96 @@ describe('MSPDI 進捗（実績・進捗率）とベースライン', () => {
     expect(b).toMatchObject({ status: 'IN_PROGRESS', progress: 50 });
     expect(b.baselineStart ?? null).toBeNull();
     expect(c).toMatchObject({ status: 'NOT_STARTED', progress: 0 });
+  });
+});
+
+// MS Project 形式（カレンダー・カスタム項目・要約タスクへの依存）の取込。データは合成。
+const weekDays = [1, 2, 3, 4, 5, 6, 7]
+  .map((dt) => `<WeekDay><DayType>${dt}</DayType><DayWorking>${dt === 1 || dt === 7 ? 0 : 1}</DayWorking></WeekDay>`)
+  .join('');
+const leafXml = (uid: number, name: string, start: string, finish: string, hours: number, extra = ''): string =>
+  `<Task><UID>${uid}</UID><Name>${name}</Name><WBS>${uid}</WBS><OutlineLevel>1</OutlineLevel><Start>${start}</Start>` +
+  `<Finish>${finish}</Finish><Duration>PT${hours}H0M0S</Duration><Summary>0</Summary>${extra}</Task>`;
+
+describe('MSPDI 取込（MS Project 形式: カレンダー・ラグ換算・要約リンク展開）', () => {
+  const parsed = parseMspdi(MSPDI_SAMPLE);
+
+  it('解析: カレンダー（休日）・カスタム項目（「ー」は未入力）・WBS最上位', () => {
+    expect(parsed.calendar).toEqual({ name: '標準', workingDays: [1, 2, 3, 4, 5], holidays: ['2026-01-12'] });
+    expect(parsed.leafCount).toBe(4);
+    expect(parsed.fields.map((f) => [f.label, f.count])).toEqual([
+      ['担当部門', 1],
+      ['フェーズ', 1],
+    ]);
+    expect(parsed.topWbs.map((t) => [t.code, t.name, t.count, t.guess])).toEqual([
+      ['1', '設計', 2, 'E'],
+      ['2', '調達', 2, 'P'],
+    ]);
+    expect(parsed.wbsNames).toEqual({ '1': '設計', '2': '調達' });
+  });
+
+  it('変換: 要約タスクへの依存を展開し、稼働日ラグを換算して MS Project と同じ日付になる', () => {
+    const r = buildMspdiImport(parsed);
+    expect(r.dataDate).toBe('2026-01-05');
+    expect(r.calendar).toMatchObject({ workingDays: [1, 2, 3, 4, 5], holidays: ['2026-01-12'] });
+    expect(r.stats).toMatchObject({ tasks: 4, milestones: 1, expanded: 4, dropped: 0 });
+    expect(r.dependencies).toHaveLength(6);
+    expect(r.cycle).toBeNull();
+    const by = Object.fromEntries(r.tasks.map((t) => [t.name, t]));
+    expect(by['基本設計']).toMatchObject({ assignee: '設計部', discipline: 'E', notes: '' });
+    expect(by['詳細設計'].notes).toBe('フェーズ: 基本計画');
+    expect(by['機器発注'].discipline).toBe('P');
+    const lag = r.dependencies.find(
+      (d) => d.predecessorId === by['基本設計'].id && d.successorId === by['詳細設計'].id,
+    );
+    expect(lag?.lagDays).toBe(2);
+    expect(checkMspdiDates(r)).toEqual({ matched: 4, total: 4, mismatches: [] });
+    const cpm = computeCpm(r.tasks, r.dependencies, r.dataDate, r.calendar);
+    expect(cpm.byTask.get(by['詳細設計'].id)).toMatchObject({ esDate: '2026-01-13', finishDate: '2026-01-14' });
+  });
+
+  it('オプション: 担当者の項目と工種を変えられる（担当にしない項目はメモへ）', () => {
+    const r = buildMspdiImport(parsed, { assigneeField: '', disciplineByTop: { '1': 'C' } });
+    expect(r.tasks.find((t) => t.name === '基本設計')).toMatchObject({
+      assignee: '',
+      discipline: 'C',
+      notes: '担当部門: 設計部',
+    });
+  });
+
+  it('1日のマイルストーンは0日にし、後続のラグで補正する。経過日ラグは暦日のまま', () => {
+    const xml = `<Project><StartDate>2026-01-05T08:00:00</StartDate><CalendarUID>1</CalendarUID>
+      <Calendars><Calendar><UID>1</UID><Name>標準</Name><WeekDays>${weekDays}</WeekDays></Calendar></Calendars><Tasks>
+      ${leafXml(1, '着手', '2026-01-05T08:00:00', '2026-01-05T17:00:00', 8, '<Milestone>1</Milestone>')}
+      ${leafXml(2, '作業', '2026-01-06T08:00:00', '2026-01-07T17:00:00', 16, '<PredecessorLink><PredecessorUID>1</PredecessorUID><Type>1</Type><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>')}
+      ${leafXml(3, '養生', '2026-01-12T08:00:00', '2026-01-12T17:00:00', 8, '<PredecessorLink><PredecessorUID>2</PredecessorUID><Type>1</Type><LinkLag>43200</LinkLag><LagFormat>8</LagFormat></PredecessorLink>')}
+    </Tasks></Project>`;
+    const r = buildMspdiImport(parseMspdi(xml));
+    expect(r.tasks.map((t) => t.durationDays)).toEqual([0, 2, 1]);
+    expect(r.dependencies.map((d) => d.lagDays)).toEqual([1, 3]);
+    expect(checkMspdiDates(r)).toEqual({ matched: 3, total: 3, mismatches: [] });
+    expect(r.info.some((m) => m.includes('マイルストーン 1件'))).toBe(true);
+  });
+
+  it('循環する依存は取り込まず経路を返す', () => {
+    const xml = `<Project><Tasks>
+      <Task><UID>1</UID><Name>甲</Name><WBS>1</WBS><Duration>PT8H0M0S</Duration><PredecessorLink><PredecessorUID>2</PredecessorUID></PredecessorLink></Task>
+      <Task><UID>2</UID><Name>乙</Name><WBS>2</WBS><Duration>PT8H0M0S</Duration><PredecessorLink><PredecessorUID>1</PredecessorUID></PredecessorLink></Task>
+    </Tasks></Project>`;
+    const r = buildMspdiImport(parseMspdi(xml));
+    expect(r.cycle).toHaveLength(3);
+    expect(r.cycle![0]).toBe(r.cycle![2]);
+    expect(new Set(r.cycle)).toEqual(new Set(['1 甲', '2 乙']));
+    expect(checkMspdiDates(r).total).toBe(0);
+  });
+
+  it('工種の推定は調達→施工→設計の順（「建設計画」は施工）', () => {
+    expect(['土木建設計画', '詳細設計', '資材調達', '試運転', '申請手続き'].map((n) => guessDiscipline(n))).toEqual([
+      'C',
+      'E',
+      'P',
+      'C',
+      'OTHER',
+    ]);
   });
 });

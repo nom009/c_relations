@@ -1,5 +1,6 @@
 import { openEditor } from "./openEditor";
 import { test, expect } from "@playwright/test";
+import { MSPDI_SAMPLE } from "../fixtures/mspdiSample";
 
 // 設計書 §8 / Phase5 下ごしらえ: MSPDI(MS Project XML) を出力し、そのファイルを取込で往復できる。
 test("MSPDI: 出力→ファイル取込 で往復（新プロジェクトとして復元）", async ({
@@ -36,8 +37,11 @@ test("MSPDI: 出力→ファイル取込 で往復（新プロジェクトとし
   const path = await download.path();
   expect(path).toBeTruthy();
 
-  // そのファイルを MSPDI取込 → 新プロジェクトとして復元。
+  // そのファイルを MSPDI取込 → 確認ダイアログで「取り込む」→ 新プロジェクトとして復元。
   await page.getByTestId("mspdi-file").setInputFiles(path!);
+  await expect(page.getByTestId("mspdi-import-dialog")).toBeVisible();
+  await page.getByTestId("mspdi-import-apply").click();
+  await expect(page.getByTestId("mspdi-import-dialog")).toHaveCount(0);
 
   // 別プロジェクトIDになり、タスク/依存が復元される。
   await expect
@@ -58,4 +62,55 @@ test("MSPDI: 出力→ファイル取込 で往復（新プロジェクトとし
   expect(state.hasX).toBe(true);
   expect(state.hasY).toBe(true);
   expect(state.deps).toBeGreaterThanOrEqual(1);
+});
+
+// MS Project が書き出した XML（カレンダー・カスタム項目・要約タスクへの依存あり）を確認ダイアログ経由で取り込む。
+test("MSPDI: MS Project 形式の取込（確認→カレンダー・担当・工種・日付一致）", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await openEditor(page);
+  await page.waitForFunction(() => !!(window as any).__APP);
+
+  await page.getByTestId("mspdi-file").setInputFiles({
+    name: "sample.xml",
+    mimeType: "application/xml",
+    buffer: Buffer.from(MSPDI_SAMPLE, "utf8"),
+  });
+  await expect(page.getByTestId("mspdi-import-dialog")).toBeVisible();
+  await expect(page.getByTestId("mspdi-import-tasks")).toHaveText("4");
+  await expect(page.getByTestId("mspdi-import-deps")).toHaveText("6");
+  await expect(page.getByTestId("mspdi-import-check")).toContainText("4 / 4");
+  await expect(page.getByTestId("mspdi-import-assignee")).toHaveValue("188743731");
+  await page.getByTestId("mspdi-import-apply").click();
+  await expect(page.getByTestId("mspdi-import-dialog")).toHaveCount(0);
+
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__APP.getState().project.name))
+    .toBe("sample");
+  const s = await page.evaluate(() => {
+    const st = (window as any).__APP.getState();
+    const cal = st.calendars.find((c: any) => c.id === st.project.calendarId);
+    const t = st.tasks.find((x: any) => x.name === "基本設計");
+    return {
+      tasks: st.tasks.length,
+      deps: st.dependencies.length,
+      dataDate: st.project.dataDate,
+      holidays: cal?.holidays,
+      workingDays: cal?.workingDays,
+      wbsNames: st.project.wbsNames,
+      assignee: t?.assignee,
+      discipline: t?.discipline,
+    };
+  });
+  expect(s).toEqual({
+    tasks: 4,
+    deps: 6,
+    dataDate: "2026-01-05",
+    holidays: ["2026-01-12"],
+    workingDays: [1, 2, 3, 4, 5],
+    wbsNames: { "1": "設計", "2": "調達" },
+    assignee: "設計部",
+    discipline: "E",
+  });
 });
