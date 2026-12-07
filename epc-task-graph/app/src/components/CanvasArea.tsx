@@ -391,13 +391,20 @@ export function CanvasArea() {
     return { nodes, auto: true, gen: cache.gen, overLimit: false, bounds: cache.bounds };
   }, [derived, layoutMode, layoutKey, moved]);
   const displayNodes = view.nodes;
-  const autoView = useRef<{ auto: boolean; overLimit: boolean; gen: number; bounds: AutoBounds | null }>({
+  const autoView = useRef<{ auto: boolean; overLimit: boolean; gen: number; bounds: AutoBounds | null; count: number }>({
     auto: false,
     overLimit: false,
     gen: 0,
     bounds: null,
+    count: 0,
   });
-  autoView.current = { auto: view.auto, overLimit: view.overLimit, gen: view.gen, bounds: view.bounds };
+  autoView.current = {
+    auto: view.auto,
+    overLimit: view.overLimit,
+    gen: view.gen,
+    bounds: view.bounds,
+    count: view.nodes.length,
+  };
 
   // 通電エフェクト: 直前に接続したエッジを一時的に「energized」にして電撃アニメを走らせる。
   const lastConnected = useApp((s) => s.lastConnected);
@@ -436,7 +443,8 @@ export function CanvasArea() {
     if (prevFilterKey.current === filterKey) return;
     prevFilterKey.current = filterKey;
     // 自動配置中・上限超（保存位置）は、キー変化時の再フィット（下）に任せる（二重フィット防止）。
-    if (autoView.current.auto || autoView.current.overLimit) return;
+    // 0 件での fitView は React Flow が次にノードが出るまで保留し、後の自動配置の表示位置を上書きするため呼ばない。
+    if (autoView.current.auto || autoView.current.overLimit || autoView.current.count === 0) return;
     const id = setTimeout(() => rf.fitView({ duration: 500, padding: 0.22 }), 90);
     return () => clearTimeout(id);
   }, [filterKey, rf]);
