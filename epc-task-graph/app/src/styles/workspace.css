@@ -1649,6 +1649,25 @@ button svg {
   color: #b24b57;
   box-shadow: inset 0 0 0 1px #f5d9dd;
 }
+/* 絞り込みドロワーを開いて作業領域が狭くなってもツールバーを1行に保つ（≤760px は下の規則で折り返す） */
+.viewtabs-bar {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.viewtabs,
+.view-toolbar-actions {
+  min-width: 0;
+}
+.viewtab,
+.help-btn,
+.graph-density,
+.view-toolbar-actions .btn {
+  white-space: nowrap;
+}
+.graph-density {
+  min-width: 0;
+  flex: 0 1 auto;
+}
 .wbs-tree-label {
   border: 0;
   background: transparent;

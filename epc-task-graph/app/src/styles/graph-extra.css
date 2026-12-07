@@ -351,6 +351,38 @@
 .filter-banner .fb-clear:hover {
   background: #dbeafe;
 }
+/* 一致のみ｜周囲も薄く の切替 */
+.filter-banner .fb-mode {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 2px;
+  background: #fff;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  margin-left: auto;
+}
+.filter-banner .fb-mode + .fb-clear {
+  margin-left: 0;
+}
+.filter-banner .fb-mode-btn {
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.filter-banner .fb-mode-btn:hover {
+  background: #eef5ff;
+}
+.filter-banner .fb-mode-btn.on {
+  background: var(--accent);
+  color: #fff;
+}
 
 /* フィルタ結果のフェードイン: 新規に現れたノードだけ柔らかく浮かせる（分かりやすさ） */
 .task-node,
@@ -382,6 +414,67 @@
 }
 .canvas-area.connect-mode .react-flow__pane {
   cursor: crosshair;
+}
+/* 配置（自動｜保存）: つなぐボタンの隣に置く小さなセグメント。上部ツールバーは広げない */
+.connectbar .layout-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 3px 2px 8px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #e4e9f2;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+.connectbar .layout-seg-label {
+  font-size: 11.5px;
+  color: #606e83;
+  margin-right: 3px;
+  white-space: nowrap;
+}
+.connectbar .layout-seg .btn {
+  min-height: 26px;
+  padding: 2px 9px;
+  font-size: 12px;
+  background: transparent;
+}
+.connectbar .layout-seg .btn.on {
+  background: var(--accent-weak);
+  color: var(--accent-text);
+}
+.connectbar .layout-seg .btn.layout-relayout {
+  padding: 2px 7px;
+  font-size: 14px;
+  line-height: 1;
+}
+/* 表示ノードが多すぎるときの案内（フォーカスバーの下に出す） */
+.many-nodes-banner {
+  position: absolute;
+  top: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 8px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 6px 10px;
+  background: #1e293b;
+  color: #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  font-size: 13px;
+}
+.many-nodes-banner .btn {
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.many-nodes-banner b {
+  color: #fff;
 }
 /* ---- 接続エフェクト「魔術回路」: 放電する接続線＋両端ノードに走る発光回路 ---- */
 /* つなぐモードの始点ノード: 回路が起動待ちで脈動 */

@@ -36,10 +36,12 @@ const ViewShell = lazy(() => loadViewShell().then((m) => ({ default: m.ViewShell
 
 export function App() {
   const [overview, setOverview] = useState(true),
-    [filters, setFilters] = useState(false),
     [dialog, setDialog] = useState<
       "task" | "settings" | "project" | "members" | null
     >(null);
+  const filters = useApp((s) => s.filterPanelOpen);
+  const setFilters = (open: boolean) =>
+    useApp.getState().setFilterPanelOpen(open);
   const me = useApp((s) => s.me);
   const readOnly = useApp(selectReadOnly),
     conflict = useApp((s) => s.conflict);
@@ -96,7 +98,7 @@ export function App() {
         }
         setDialog("task");
       }
-      if (key === "escape") setFilters(false);
+      if (key === "escape") useApp.getState().setFilterPanelOpen(false);
     };
     window.addEventListener("keydown", h, true);
     return () => window.removeEventListener("keydown", h, true);
@@ -263,7 +265,7 @@ export function App() {
                 aria-label="絞り込み"
                 title="絞り込み"
                 className={"btn " + (filters ? "on" : "")}
-                onClick={() => setFilters((v) => !v)}
+                onClick={() => setFilters(!filters)}
               >
                 <Icon name="filter" />
                 絞り込み

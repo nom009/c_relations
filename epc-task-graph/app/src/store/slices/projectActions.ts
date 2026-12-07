@@ -7,6 +7,7 @@
 import {
   emptyDoc,
   isValidIsoDate,
+  LARGE_PROJECT_TASKS,
   nowISO,
   seedDemo,
   WBS_NAME_MAX,
@@ -86,7 +87,7 @@ export function projectActions(set: AppSet, get: AppGet): ProjectActions {
         s.connectSource = null;
         s.viewSpec = {
           filter: {},
-          displayMode: "DIM",
+          displayMode: doc.tasks.length >= LARGE_PROJECT_TASKS ? "ISOLATE" : "DIM",
           collapsedWbs: doc.viewState.collapsedWbs || [],
           focus: null,
           me: s.me,

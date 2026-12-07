@@ -20,6 +20,7 @@ import { showcaseDoc } from "../domain/showcase";
 import {
   LS_DEFAULT_VIEW,
   initialActiveView,
+  initialGraphLayout,
   initialMe,
   initialTableColumns,
   readPref,
@@ -38,6 +39,8 @@ export type {
   AppState,
   ConflictState,
   DirtyState,
+  GraphLayoutMode,
+  QuickPresetId,
   Runners,
   Selection,
   ToastItem,
@@ -46,6 +49,7 @@ export {
   explainReject,
   nameOf,
   selectActiveCalendar,
+  selectGraphLayout,
   selectReadOnly,
 } from "./storeUtils";
 export {
@@ -101,6 +105,9 @@ export const useApp = create<AppState>()(
       tableSort: [],
       tableColumns: initialTableColumns(),
       defaultViewId: readPref(LS_DEFAULT_VIEW) || null,
+      graphLayout: initialGraphLayout(),
+      relayoutNonce: 0,
+      filterPanelOpen: false,
 
       ...uiActions(set, get),
       ...taskActions(set, get),

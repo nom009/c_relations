@@ -4,7 +4,9 @@ import {
   makeDep,
   computeCpm,
   isFilterActive,
+  lookaheadStart,
   lookaheadWindow,
+  createFilterPredicate,
   type GraphFilter,
   type Task,
 } from "../../src/domain";
@@ -47,6 +49,21 @@ describe("絞り込み: 期間・余裕・キーワード・複数選択", () =>
     expect(names({ lookaheadDays: 7 })).toEqual(["基礎配筋", "型枠", "仮設電源"]);
     expect(names({ lookaheadDays: 3 })).toEqual(["基礎配筋", "仮設電源"]);
     expect(names({ lookaheadDays: 21 })).toEqual(["基礎配筋", "型枠", "配管据付", "仮設電源"]);
+  });
+
+  it("基準日が今日から7日を超えて古いときのルックアヘッドは今日を起点にする", () => {
+    expect(lookaheadStart("2026-01-01", "2026-09-10")).toEqual({ date: "2026-09-10", fromToday: true });
+    expect(lookaheadWindow(7, "2026-01-01", "2026-09-10")).toEqual({ from: "2026-09-10", to: "2026-09-16" });
+    // 7日以内なら基準日のまま
+    expect(lookaheadStart("2026-09-03", "2026-09-10")).toEqual({ date: "2026-09-03", fromToday: false });
+    expect(lookaheadWindow(7, "2026-09-03", "2026-09-10")).toEqual({ from: "2026-09-03", to: "2026-09-09" });
+
+    const pick = (today: string) =>
+      tasks
+        .filter(createFilterPredicate({ lookaheadDays: 7 }, { cpmByTask: cpm.byTask, dataDate: cpm.projectStartDate, today }))
+        .map((t) => t.name);
+    expect(pick("2026-09-08")).toEqual(["基礎配筋", "型枠", "仮設電源"]); // 基準日から（7日差は古くない）
+    expect(pick("2026-09-09")).toEqual(["配管据付"]); // 8日差＝古い → 今日(9/9)から
   });
 
   it("余裕日数は 0 日も条件として扱い、完了済みは含めない", () => {

@@ -3,11 +3,13 @@
 // Undo/Dexie の対象外。読み書きの失敗は無視する（設定の記憶は必須ではない）。
 // ============================================================================
 import type { ActiveView, TableColumnKey } from "../domain";
+import type { GraphLayoutMode } from "./storeTypes";
 
 export const LS_ME = "epc-app-me";
 export const LS_ACTIVE_VIEW = "epc-app-active-view";
 export const LS_TABLE_COLUMNS = "epc-app-table-columns";
 export const LS_DEFAULT_VIEW = "epc-app-default-view"; // 起動時に自動適用する保存ビューID（実用化の入口）
+export const LS_GRAPH_LAYOUT = "epc-app-graph-layout"; // グラフの配置モード（auto/saved）
 
 // localStorage は無効化/容量超過で例外を投げうる。UI設定の記憶は失敗しても無視してよい。
 export function readPref(key: string): string | null {
@@ -72,6 +74,11 @@ export function initialMe(): string {
 export function initialActiveView(): ActiveView {
   const v = readPref(LS_ACTIVE_VIEW);
   return v === "graph" || v === "table" || v === "gantt" ? v : "graph";
+}
+
+export function initialGraphLayout(): GraphLayoutMode | null {
+  const v = readPref(LS_GRAPH_LAYOUT);
+  return v === "auto" || v === "saved" ? v : null;
 }
 
 export function initialTableColumns(): TableColumnKey[] {

@@ -98,6 +98,30 @@ function FilterBanner() {
           {stats.matched}件
         </span>
       ) : null}
+      {active ? (
+        <span className="fb-mode" role="group" aria-label="絞り込み外のノードの扱い">
+          <button
+            type="button"
+            className={"fb-mode-btn" + (viewSpec.displayMode === "ISOLATE" ? " on" : "")}
+            aria-pressed={viewSpec.displayMode === "ISOLATE"}
+            data-testid="banner-mode-isolate"
+            title="一致したタスクだけを表示"
+            onClick={() => useApp.getState().setDisplayMode("ISOLATE")}
+          >
+            一致のみ
+          </button>
+          <button
+            type="button"
+            className={"fb-mode-btn" + (viewSpec.displayMode === "DIM" ? " on" : "")}
+            aria-pressed={viewSpec.displayMode === "DIM"}
+            data-testid="banner-mode-dim"
+            title="一致しないタスクも薄く残して表示"
+            onClick={() => useApp.getState().setDisplayMode("DIM")}
+          >
+            周囲も薄く
+          </button>
+        </span>
+      ) : null}
       <button
         className="fb-clear"
         data-testid="filter-clear"
@@ -288,9 +312,11 @@ export function ViewShell() {
             aria-label="工程の表示階層"
             defaultValue=""
             onChange={(e) => {
-              if (e.target.value === "group") useApp.getState().collapseAll();
-              else if (e.target.value === "all")
-                useApp.getState().setExpandLevel(99);
+              const v = e.target.value;
+              if (v === "group") useApp.getState().collapseAll();
+              else if (v === "lv1" || v === "lv2" || v === "lv3")
+                useApp.getState().setExpandLevel(Number(v.slice(2)));
+              else if (v === "all") useApp.getState().setExpandLevel(99);
               e.target.value = "";
             }}
           >
@@ -298,6 +324,9 @@ export function ViewShell() {
               表示階層
             </option>
             <option value="group">WBSごとにまとめる</option>
+            <option value="lv1">第1階層まで</option>
+            <option value="lv2">第2階層まで</option>
+            <option value="lv3">第3階層まで</option>
             <option value="all">タスクをすべて展開</option>
           </select>
           <button

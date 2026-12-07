@@ -1,6 +1,6 @@
 // 左パネル（§2.8）: 私は誰・組込みビュー・フィルタ（DIM/ISOLATE）・展開レベル・稼働カレンダー・統計・凡例。
 import { useMemo, useState } from "react";
-import { useApp, selectActiveCalendar, selectReadOnly } from "../store/store";
+import { useApp, selectActiveCalendar, selectReadOnly, type QuickPresetId } from "../store/store";
 import { useAssigneeOptions, useVisibleGraph } from "../store/hooks";
 import { HolidayPresets } from "./HolidayPresets";
 import { WbsNamesDialog } from "./workspace/WbsNamesDialog";
@@ -16,6 +16,8 @@ import {
   DISC_LABEL,
   STATUS_LABEL,
   isFilterActive,
+  lookaheadStart,
+  todayIso,
   type GraphFilter,
   type Task,
 } from "../domain";
@@ -438,6 +440,40 @@ const SIGNALS: { key: SignalKey; label: string; title: string }[] = [
 
 type ArrayFilterKey = "disciplines" | "statuses";
 
+// 「よく使う」プリセット（左パネル）。押下状態は絞り込みの内容がプリセットと一致しているかで判定する。
+const QUICK_PRESET_CHIPS: {
+  id: QuickPresetId;
+  label: string;
+  title: string;
+  isOn: (f: GraphFilter, up: number, down: number) => boolean;
+}[] = [
+  {
+    id: "myTwoWeeks",
+    label: "自分の2週間",
+    title: "自分の担当で、今後2週間に予定がかかる未完了タスク（前後1世代の受け渡しも表示）",
+    isOn: (f) =>
+      f.lookaheadDays === 14 && f.assignees?.length === 1 && f.assignees[0] === "@me",
+  },
+  {
+    id: "lowFloat",
+    label: "余裕5日以内",
+    title: "余裕日数が5日以内の未完了タスク（クリティカルパスも強調）",
+    isOn: (f) => f.floatMaxDays === 5,
+  },
+  {
+    id: "overdue",
+    label: "期限超過",
+    title: "予定終了日を過ぎた、または予定開始日を過ぎても未着手のタスク",
+    isOn: (f) => !!f.overdueOnly,
+  },
+  {
+    id: "milestoneHandoff",
+    label: "マイルストーン＋受け渡し",
+    title: "マイルストーンと、その前後1世代の受け渡し先",
+    isOn: (f, up, down) => !!f.milestonesOnly && up === 1 && down === 1,
+  },
+];
+
 export function LeftPanel() {
   const filter = useApp((s) => s.viewSpec.filter);
   const displayMode = useApp((s) => s.viewSpec.displayMode);
@@ -445,6 +481,7 @@ export function LeftPanel() {
   const me = useApp((s) => s.me);
   const viewSpec = useApp((s) => s.viewSpec);
   const dataDate = useApp((s) => s.project.dataDate);
+  const lookFrom = lookaheadStart(dataDate, todayIso());
   // 詳細設定（私は誰/表示モード/展開/検索/カレンダー/統計/凡例）は既定で折り畳む（§大胆に隠す）。
   const [showDetails, setShowDetails] = useState(false);
 
@@ -503,6 +540,27 @@ export function LeftPanel() {
         >
           マイルストーン
         </button>
+      </div>
+      <div className="field">
+        <label id="preset-label">よく使う</label>
+        <div className="row" role="group" aria-labelledby="preset-label">
+          {QUICK_PRESET_CHIPS.map((p) => {
+            const on = p.isOn(filter, viewSpec.boundaryUp || 0, viewSpec.boundaryDown || 0);
+            return (
+              <button
+                type="button"
+                key={p.id}
+                className={"chip" + (on ? " on" : "")}
+                aria-pressed={on}
+                data-testid={`preset-${p.id}`}
+                title={p.title}
+                onClick={() => useApp.getState().applyQuickPreset(p.id)}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* 前後の受け渡しを何世代まで文脈に含めるか（担当＋前後ビューの深さ調節・§2.9拡張） */}
@@ -594,7 +652,11 @@ export function LeftPanel() {
         />
       </div>
       <div className="field">
-        <label id="lookahead-label">期間（基準日 {shortDate(dataDate)} から）</label>
+        <label id="lookahead-label">
+          {lookFrom.fromToday
+            ? `期間（今日 ${shortDate(lookFrom.date)} から${dataDate ? "・基準日が古いため" : ""}）`
+            : `期間（基準日 ${shortDate(lookFrom.date)} から）`}
+        </label>
         <div className="row" role="group" aria-labelledby="lookahead-label">
           {LOOKAHEAD_WEEKS.map((w) => {
             const on = filter.lookaheadDays === w * 7;
@@ -605,7 +667,7 @@ export function LeftPanel() {
                 className={"chip" + (on ? " on" : "")}
                 aria-pressed={on}
                 data-testid={`lookahead-${w}w`}
-                title={`基準日から ${w} 週間以内に予定がかかる未完了タスク`}
+                title={`${lookFrom.fromToday ? "今日" : "基準日"}から ${w} 週間以内に予定がかかる未完了タスク`}
                 onClick={() =>
                   useApp
                     .getState()

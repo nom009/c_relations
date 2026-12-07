@@ -6,6 +6,7 @@ import type { CpmTaskResult } from './cpm';
 import { addCalendarDays } from './cpm';
 import type { GraphFilter, Task } from './types';
 import { dataIssuesOf, isOverdue, slipDays } from './taskSignals';
+import { isStaleDataDate } from './schedule';
 import { isWbsPrefix, wbsNameOf, wbsPrefixesOf } from './wbs';
 
 /** フィルタ判定の材料（非永続・導出時に注入）。未提供の材料に依存する条件は「一致なし」になる。 */
@@ -48,13 +49,22 @@ export function searchTokens(text: string | undefined): string[] {
   return (text || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
 }
 
-/** ルックアヘッドの期間 [from, to]（両端含む）。起点は基準日（無ければ今日）。 */
+/** ルックアヘッドの起点。基準日（無ければ今日）。基準日が古い（今日から STALE_DATA_DATE_DAYS 日超）なら今日。 */
+export function lookaheadStart(dataDate?: string, today?: string): { date: string; fromToday: boolean } {
+  const dd = (dataDate || '').slice(0, 10);
+  const td = (today || '').slice(0, 10);
+  if (dd && td && isStaleDataDate(dd, td)) return { date: td, fromToday: true };
+  if (dd) return { date: dd, fromToday: false };
+  return { date: td, fromToday: !!td };
+}
+
+/** ルックアヘッドの期間 [from, to]（両端含む）。起点は lookaheadStart（基準日／古ければ今日）。 */
 export function lookaheadWindow(
   days: number,
   dataDate?: string,
   today?: string,
 ): { from: string; to: string } | null {
-  const from = (dataDate || today || '').slice(0, 10);
+  const from = lookaheadStart(dataDate, today).date;
   if (!from || !(days > 0)) return null;
   return { from, to: addCalendarDays(from, Math.round(days) - 1) };
 }

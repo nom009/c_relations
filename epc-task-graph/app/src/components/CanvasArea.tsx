@@ -22,15 +22,17 @@ import {
 } from '@xyflow/react';
 import {
   canConnect,
+  isFilterActive,
   naturalWbsCompare,
   DISC_COLOR,
   type Discipline,
+  type Position,
   type VisibleAggregateNode,
   type VisibleNode,
 } from '../domain';
 import { toRFNodes, toRFEdges, type RFNodeData } from '../adapters/reactflow';
-import { dagreLayout } from '../layout/dagreCore';
-import { useApp, explainReject, nameOf, selectReadOnly } from '../store/store';
+import { dagreLayout, layoutSized } from '../layout/dagreCore';
+import { useApp, explainReject, nameOf, selectGraphLayout, selectReadOnly } from '../store/store';
 import { useCpm, useVisibleGraph } from '../store/hooks';
 import { nodeTypes } from './nodes';
 import { CircuitConnectionLine, edgeTypes } from './circuitFx';
@@ -73,6 +75,15 @@ function gridPackOverview(vnodes: VisibleNode[]): VisibleNode[] {
     ...n,
     position: { x: (i % cols) * OVR_CW, y: Math.floor(i / cols) * OVR_CH },
   }));
+}
+
+// 表示専用の自動配置（配置=自動）: 表示中のノードだけを実寸で左→右に並べ直す。保存位置は変えない。
+// 400 を超える表示は従来どおり保存位置（dagre 同期計算の負荷と判読性の上限）。
+const AUTO_LAYOUT_MAX = 400;
+const MANY_NODES_THRESHOLD = 300;
+function autoNodeSize(n: VisibleNode): { w: number; h: number } {
+  if (n.kind === 'aggregate') return { w: 172, h: 120 };
+  return n.task.isMilestone ? { w: 160, h: 40 } : { w: 186, h: 72 };
 }
 
 // 再生成で React Flow の選択フラグが消えると onSelectionChange({}) が走り、ストアの選択まで
@@ -147,10 +158,12 @@ function FocusBar() {
 }
 
 // つなぐモードのツールバー＋状態ヒント（クリックで接続/切断・電撃演出つき）。
+// 配置（自動｜保存）もここに置く＝上部のビュー切替ツールバーを広げない。
 function ConnectBar() {
   const connectMode = useApp((s) => s.connectMode);
   const connectSource = useApp((s) => s.connectSource);
   const srcName = useApp((s) => (s.connectSource ? nameOf(s.connectSource) : ''));
+  const layoutMode = useApp(selectGraphLayout);
   return (
     <div className="connectbar">
       <button
@@ -161,6 +174,38 @@ function ConnectBar() {
       >
         🔗 つなぐ
       </button>
+      <div className="layout-seg" role="group" aria-label="配置">
+        <span className="layout-seg-label">配置</span>
+        <button
+          className={'btn' + (layoutMode === 'auto' ? ' on' : '')}
+          aria-pressed={layoutMode === 'auto'}
+          data-testid="layout-auto"
+          title="自動＝表示中のノードだけを見やすく並べ直す（保存位置は変えない）"
+          onClick={() => useApp.getState().setGraphLayout('auto')}
+        >
+          自動
+        </button>
+        <button
+          className={'btn' + (layoutMode === 'saved' ? ' on' : '')}
+          aria-pressed={layoutMode === 'saved'}
+          data-testid="layout-saved"
+          title="保存＝ドラッグや自動整列で保存した位置"
+          onClick={() => useApp.getState().setGraphLayout('saved')}
+        >
+          保存
+        </button>
+        {layoutMode === 'auto' ? (
+          <button
+            className="btn layout-relayout"
+            data-testid="layout-relayout"
+            aria-label="配置をやり直す"
+            title="配置をやり直す"
+            onClick={() => useApp.getState().relayout()}
+          >
+            ↻
+          </button>
+        ) : null}
+      </div>
       {connectMode ? (
         <span className="connect-hint" data-testid="connect-hint">
           {connectSource ? (
@@ -172,6 +217,48 @@ function ConnectBar() {
           )}
         </span>
       ) : null}
+    </div>
+  );
+}
+
+// 表示ノードが多すぎるときの案内（グラフ表示）。まとめる/絞り込む/ガントで見る、のどれかへ誘導する。
+function ManyNodesBanner({ count, onDismiss }: { count: number; onDismiss: () => void }) {
+  // 「一致のみ」＋絞り込み中は折り畳みが効かない（常に全展開）ので、WBS でまとめる案内は出さない。
+  const canGroup = useApp((s) => !isFilterActive(s.viewSpec.filter) || s.viewSpec.displayMode === 'DIM');
+  return (
+    <div className="many-nodes-banner" data-testid="many-nodes-banner" role="status">
+      <span>
+        表示ノードが <b>{count}</b> 件あります。見やすくするには：
+      </span>
+      {canGroup ? (
+        <button
+          className="btn"
+          data-testid="many-nodes-group"
+          title="WBS の上位階層ごとに集約して表示"
+          onClick={() => useApp.getState().collapseAll()}
+        >
+          WBSでまとめる
+        </button>
+      ) : null}
+      <button
+        className="btn"
+        data-testid="many-nodes-filter"
+        title="絞り込みパネルを開く"
+        onClick={() => useApp.getState().setFilterPanelOpen(true)}
+      >
+        絞り込む
+      </button>
+      <button
+        className="btn"
+        data-testid="many-nodes-gantt"
+        title="ガントチャートで全体を見る"
+        onClick={() => useApp.getState().setActiveView('gantt')}
+      >
+        ガントで見る
+      </button>
+      <button className="btn" data-testid="many-nodes-dismiss" aria-label="閉じる" title="閉じる" onClick={onDismiss}>
+        ✕
+      </button>
     </div>
   );
 }
@@ -196,7 +283,59 @@ export function CanvasArea() {
   lastDerived.current = derived;
 
   // 俯瞰（全集約）ならグリッド整列した表示用ノードを使う（座標差し替えは集約のみ・非永続）。
-  const displayNodes = useMemo(() => gridPackOverview(derived.visibleNodes), [derived]);
+  // それ以外で配置=自動のときは、表示中のノードだけを dagre で並べ直した表示専用座標を使う（保存位置は不変）。
+  // 自動配置はキー（絞り込み/前後/表示モード/フォーカス/折り畳み/やり直し）が変わった時だけ再計算し、
+  // 編集や選択では動かさない。ドラッグはこの座標を更新するだけで保存しない。
+  const layoutMode = useApp(selectGraphLayout);
+  const relayoutNonce = useApp((s) => s.relayoutNonce);
+  const projectId = useApp((s) => s.project.id);
+  const layoutKey = JSON.stringify({
+    p: projectId,
+    f: viewSpec.filter,
+    me: viewSpec.me,
+    bu: viewSpec.boundaryUp,
+    bd: viewSpec.boundaryDown,
+    dm: viewSpec.displayMode,
+    fo: focus ? { t: focus.taskId, m: focus.mode ?? 'isolate', u: focus.up, d: focus.down } : null,
+    c: viewSpec.collapsedWbs,
+    n: relayoutNonce,
+  });
+  const autoCache = useRef<{ key: string; pos: Map<string, Position>; gen: number } | null>(null);
+  const autoGen = useRef(0);
+  // 自動配置のノードをドラッグした位置（再配置のたび＝gen が変わるたびに無効）。
+  const [moved, setMoved] = useState<{ gen: number; pos: Record<string, Position> } | null>(null);
+  const view = useMemo(() => {
+    const vnodes = derived.visibleNodes;
+    const packed = gridPackOverview(vnodes);
+    if (packed !== vnodes) {
+      autoCache.current = null;
+      return { nodes: packed, auto: false, gen: autoGen.current };
+    }
+    if (layoutMode !== 'auto' || vnodes.length < 2 || vnodes.length > AUTO_LAYOUT_MAX) {
+      autoCache.current = null;
+      return { nodes: vnodes, auto: false, gen: autoGen.current };
+    }
+    let cache = autoCache.current;
+    if (!cache || cache.key !== layoutKey) {
+      const pos = layoutSized(
+        vnodes.map((n) => ({ id: n.id, ...autoNodeSize(n) })),
+        derived.visibleEdges,
+      );
+      autoGen.current += 1;
+      cache = { key: layoutKey, pos: new Map(Object.entries(pos)), gen: autoGen.current };
+      autoCache.current = cache;
+    }
+    const pos = cache.pos;
+    const mv = moved && moved.gen === cache.gen ? moved.pos : null;
+    const nodes: VisibleNode[] = vnodes.map((n) => {
+      const p = mv?.[n.id] ?? pos.get(n.id);
+      return p ? { ...n, position: p } : n;
+    });
+    return { nodes, auto: true, gen: cache.gen };
+  }, [derived, layoutMode, layoutKey, moved]);
+  const displayNodes = view.nodes;
+  const autoView = useRef({ auto: false, gen: 0 });
+  autoView.current = { auto: view.auto, gen: view.gen };
 
   // 通電エフェクト: 直前に接続したエッジを一時的に「energized」にして電撃アニメを走らせる。
   const lastConnected = useApp((s) => s.lastConnected);
@@ -234,9 +373,37 @@ export function CanvasArea() {
   useEffect(() => {
     if (prevFilterKey.current === filterKey) return;
     prevFilterKey.current = filterKey;
+    // 自動配置中は再配置後のフィット（下）に任せる（二重フィット防止）。
+    if (autoView.current.auto) return;
     const id = setTimeout(() => rf.fitView({ duration: 500, padding: 0.22 }), 90);
     return () => clearTimeout(id);
   }, [filterKey, rf]);
+
+  // 自動配置の再配置後は結果へフィット（フォーカス中は起点タスクへ）。
+  // 他ビュー表示中に再配置された場合は、グラフに戻ったときに行う。
+  const autoOn = view.auto;
+  const layoutGen = view.gen;
+  const fittedGen = useRef(layoutGen);
+  useEffect(() => {
+    if (!autoOn || !graphActive || fittedGen.current === layoutGen) return;
+    fittedGen.current = layoutGen;
+    const id = setTimeout(() => {
+      const st = useApp.getState();
+      if (st.viewSpec.focus) st.runners.centerSelected?.();
+      else rf.fitView({ duration: 500, padding: 0.22 });
+    }, 90);
+    return () => clearTimeout(id);
+  }, [layoutGen, autoOn, graphActive, rf]);
+
+  // 配置を「保存」へ戻したときは、保存位置へノードが戻るのでフィットし直す。
+  const prevLayoutMode = useRef(layoutMode);
+  useEffect(() => {
+    const was = prevLayoutMode.current;
+    prevLayoutMode.current = layoutMode;
+    if (was !== 'auto' || layoutMode !== 'saved') return;
+    const id = setTimeout(() => rf.fitView({ duration: 500, padding: 0.22 }), 90);
+    return () => clearTimeout(id);
+  }, [layoutMode, rf]);
 
   // 1,500ノード超の表示は警告（§2.6 第一の防御）
   const warned = useRef(false);
@@ -252,9 +419,25 @@ export function CanvasArea() {
     } else if (derived.stats.visible <= 1500) warned.current = false;
   }, [derived]);
 
+  // 表示ノードが多すぎるときの案内。閉じた後は、件数が閾値以下に戻るまで再表示しない。
+  const manyCount = derived.stats.visible;
+  const [manyDismissed, setManyDismissed] = useState(false);
+  useEffect(() => {
+    if (manyCount <= MANY_NODES_THRESHOLD) setManyDismissed(false);
+  }, [manyCount]);
+  const dismissMany = useCallback(() => setManyDismissed(true), []);
+
   const onNodesChange = useCallback((ch: NodeChange<Node<RFNodeData>>[]) => setNodes((nds) => applyNodeChanges(ch, nds)), []);
   const onEdgesChange = useCallback((ch: EdgeChange<Edge>[]) => setEdges((eds) => applyEdgeChanges(ch, eds)), []);
-  const onNodeDragStop = useCallback((_e: unknown, node: Node) => {
+  const onNodeDragStop = useCallback((_e: unknown, node: Node, dragged?: Node[]) => {
+    if (autoView.current.auto) {
+      // 自動配置の座標は表示専用: 次の再配置まで保持するだけで、保存（setPosition）はしない。
+      const gen = autoView.current.gen;
+      const upd: Record<string, Position> = {};
+      for (const d of dragged && dragged.length ? dragged : [node]) upd[d.id] = { x: d.position.x, y: d.position.y };
+      setMoved((prev) => ({ gen, pos: { ...(prev && prev.gen === gen ? prev.pos : {}), ...upd } }));
+      return;
+    }
     if (!node.id.startsWith('wbs::')) useApp.getState().setPosition(node.id, node.position);
   }, []);
 
@@ -341,12 +524,18 @@ export function CanvasArea() {
       useApp.getState().addTask({ position: pos });
     });
     // 選択タスクへセンタリング（ビュー間同期・§12.2。fitView はしない＝ズーム保持）。
+    // 自動配置では表示座標が保存位置と異なるため、描画中ノードの位置を優先する。
     s.setRunner('centerSelected', () => {
       const st = useApp.getState();
       const id = st.selection.taskId;
       if (!id) return;
       const t = st.tasks.find((x) => x.id === id);
-      if (t) rf.setCenter(t.position.x + 93, t.position.y + 40, { zoom: Math.max(0.85, rf.getZoom()), duration: 400 });
+      const rn = rf.getNode(id);
+      const pos = rn ? rn.position : t?.position;
+      if (!pos) return;
+      const w = rn?.measured?.width ?? 186;
+      const h = rn?.measured?.height ?? 80;
+      rf.setCenter(pos.x + w / 2, pos.y + h / 2, { zoom: Math.max(0.85, rf.getZoom()), duration: 400 });
     });
     s.setRunner('layoutVisible', () => {
       const der = lastDerived.current;
@@ -450,9 +639,11 @@ export function CanvasArea() {
   }, [rf]);
 
   const st = derived.stats;
+  const showMany = manyCount > MANY_NODES_THRESHOLD && !manyDismissed && !focus && !connectMode;
   return (
     <div className={'canvas-area' + (connectMode ? ' connect-mode' : '')} onDoubleClick={onPaneDbl}>
       {focus ? <FocusBar /> : null}
+      {showMany ? <ManyNodesBanner count={manyCount} onDismiss={dismissMany} /> : null}
       <ConnectBar />
       <ReactFlow
         nodes={nodes}

@@ -68,6 +68,12 @@ export interface Runners {
   centerSelected?: () => void; // 選択タスクへパン（センタリングのみ・fitViewはしない、§12.2）
 }
 
+// グラフの配置モード: 自動=表示中のノードだけをその場で並べ直す（保存位置は変えない）／保存=ノードの保存位置。
+export type GraphLayoutMode = "auto" | "saved";
+
+// 絞り込みのよく使う組合せ（左パネルのプリセット）。
+export type QuickPresetId = "myTwoWeeks" | "lowFloat" | "overdue" | "milestoneHandoff";
+
 export interface AppState {
   // ---- ドキュメント（永続化対象・§5.2）----
   schemaVersion: number;
@@ -108,12 +114,18 @@ export interface AppState {
   tableSort: TableSort[]; // 多重ソート（PR-T1は単一キー運用）。既定 []＝WBS自然順
   tableColumns: TableColumnKey[]; // 表示列。localStorage 記憶
   defaultViewId: string | null; // 起動時に自動適用する保存ビューID（localStorage 記憶）
+  graphLayout: GraphLayoutMode | null; // グラフの配置モード（localStorage 記憶）。null=未設定＝案件の規模で決める（selectGraphLayout）
+  relayoutNonce: number; // 自動配置のやり直し要求（増えるたびに再配置）。非永続
+  filterPanelOpen: boolean; // 絞り込みドロワーの開閉（グラフ/テーブル/ガント共通）。非永続
 
   // ---- アクション ----
   setRunner: (name: keyof Runners, fn: () => void) => void;
   fit: (delay?: number) => void;
   setMe: (me: string) => void;
   showToast: (msg: string, err?: boolean) => void;
+  setGraphLayout: (v: GraphLayoutMode) => void; // 配置モードを選ぶ（記憶し、自動配置を再計算）
+  relayout: () => void; // 自動配置をやり直す
+  setFilterPanelOpen: (open: boolean) => void;
 
   addTask: (p?: Partial<Task>, opts?: { edit?: boolean }) => Task;
   updateTask: (id: string, patch: Partial<Task>) => void;
@@ -154,6 +166,7 @@ export interface AppState {
   escape: () => void;
   quickMyTasks: () => void;
   quickCriticalOnly: () => void;
+  applyQuickPreset: (id: QuickPresetId) => void;
   toggleCpHighlight: () => void;
   // ---- つなぐモード（クリックで接続/切断）----
   toggleConnectMode: () => void;

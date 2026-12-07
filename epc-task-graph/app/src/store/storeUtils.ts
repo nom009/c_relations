@@ -5,11 +5,11 @@
 import { normalizeTaskPatch } from "../domain/taskEditing";
 import { actualsForStatusChange } from "../domain/schedule";
 import type { CpmResult } from "../domain/cpm";
-import { type Calendar, type Task, canConnect } from "../domain";
+import { type Calendar, type Task, LARGE_PROJECT_TASKS, canConnect } from "../domain";
 import type { ProjectRole } from "../storage/apiContract";
 import { selectCpm } from "./selectors";
 import { useApp } from "./store";
-import type { AppState, DirtyState, Selection } from "./storeTypes";
+import type { AppState, DirtyState, GraphLayoutMode, Selection } from "./storeTypes";
 
 export const emptyDirty = (): DirtyState => ({
   tasks: new Set(),
@@ -20,6 +20,14 @@ export const emptyDirty = (): DirtyState => ({
 
 export function selectReadOnly(s: { role: ProjectRole | null }): boolean {
   return s.role === "viewer";
+}
+
+// 実効の配置モード: 利用者の選択があればそれを、未設定なら案件の規模（大規模=自動）で決める。
+export function selectGraphLayout(s: {
+  graphLayout: GraphLayoutMode | null;
+  tasks: readonly unknown[];
+}): GraphLayoutMode {
+  return s.graphLayout ?? (s.tasks.length >= LARGE_PROJECT_TASKS ? "auto" : "saved");
 }
 
 const READ_ONLY_TOAST_INTERVAL_MS = 3000;

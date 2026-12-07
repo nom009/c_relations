@@ -3,6 +3,9 @@ import type { Discipline, Status } from './types';
 export const DISCIPLINES: Discipline[] = ['E', 'P', 'C', 'OTHER'];
 export const STATUSES: Status[] = ['NOT_STARTED', 'IN_PROGRESS', 'DONE', 'ON_HOLD'];
 
+// この件数以上のプロジェクトは「大規模」として扱う（WBS まとめ表示・一致のみ・自動配置を既定にする）。
+export const LARGE_PROJECT_TASKS = 200;
+
 export const DISC_LABEL: Record<Discipline, string> = {
   E: '設計',
   P: '調達',

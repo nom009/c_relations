@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
-import { emptyDoc, makeTask, MAX_DAYS } from "../../src/domain";
+import { emptyDoc, makeTask, MAX_DAYS, LARGE_PROJECT_TASKS } from "../../src/domain";
 const mocks = vi.hoisted(() => ({
   patch: vi.fn(),
   save: vi.fn(),
@@ -21,7 +21,7 @@ vi.mock("../../src/store/persistence", () => ({
 vi.mock("../../src/layout/layout", () => ({
   runFullLayout: vi.fn(async () => ({})),
 }));
-import { useApp, flushPersistence } from "../../src/store/store";
+import { useApp, flushPersistence, selectGraphLayout } from "../../src/store/store";
 function dirtyEmpty() {
   return {
     tasks: new Set<string>(),
@@ -284,5 +284,28 @@ describe("Persistence across product workflows", () => {
     expect(useApp.getState().dependencies[0].lagDays).toBe(-MAX_DAYS);
     useApp.getState().updateDep(depId, { lagDays: Number.NaN });
     expect(useApp.getState().dependencies[0].lagDays).toBe(0);
+  });
+});
+describe("大規模プロジェクトの既定表示", () => {
+  const docOf = (n: number) => {
+    const doc = emptyDoc("large");
+    doc.tasks = Array.from({ length: n }, (_, i) =>
+      makeTask({ name: `t${i}`, wbsCode: `${(i % 3) + 1}.1` }),
+    );
+    return doc;
+  };
+  it("loadDoc: 大規模は一致のみ(ISOLATE)、小規模は周囲を薄く(DIM)で開く", () => {
+    useApp.getState().loadDoc(docOf(LARGE_PROJECT_TASKS), { persist: false });
+    expect(useApp.getState().viewSpec.displayMode).toBe("ISOLATE");
+    useApp.getState().loadDoc(docOf(LARGE_PROJECT_TASKS - 1), { persist: false });
+    expect(useApp.getState().viewSpec.displayMode).toBe("DIM");
+  });
+  it("selectGraphLayout: 保存値がなければ件数で決まり、明示した値が優先される", () => {
+    const many = new Array(LARGE_PROJECT_TASKS).fill(null);
+    const few = new Array(LARGE_PROJECT_TASKS - 1).fill(null);
+    expect(selectGraphLayout({ graphLayout: null, tasks: many })).toBe("auto");
+    expect(selectGraphLayout({ graphLayout: null, tasks: few })).toBe("saved");
+    expect(selectGraphLayout({ graphLayout: "saved", tasks: many })).toBe("saved");
+    expect(selectGraphLayout({ graphLayout: "auto", tasks: few })).toBe("auto");
   });
 });

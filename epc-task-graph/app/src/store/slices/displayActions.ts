@@ -2,9 +2,9 @@
 // 表示状態アクション（store.ts から分割）: フィルタ・表示モード・折り畳み・フォーカス・クイックビュー・CP強調。
 // Undo 対象外。折り畳み（viewState）だけは Dexie へ保存する（scheduleSave）。
 // ============================================================================
-import { allTopPrefixes, collapsedForLevel } from "../../domain";
+import { allTopPrefixes, collapsedForLevel, type GraphFilter } from "../../domain";
 import { scheduleSave } from "../persistenceRuntime";
-import type { AppGet, AppSet, AppState } from "../storeTypes";
+import type { AppGet, AppSet, AppState, QuickPresetId } from "../storeTypes";
 import { noSelection, setCollapsedWbs } from "../storeUtils";
 
 type DisplayActions = Pick<
@@ -26,8 +26,20 @@ type DisplayActions = Pick<
   | "escape"
   | "quickMyTasks"
   | "quickCriticalOnly"
+  | "applyQuickPreset"
   | "toggleCpHighlight"
 >;
+
+// 左パネルの「よく使う」プリセット。いずれもフィルタを置き換え、一致のみ(ISOLATE)で表示する。
+const QUICK_PRESETS: Record<
+  QuickPresetId,
+  { filter: () => GraphFilter; boundaryUp: number; boundaryDown: number; cpHighlight?: boolean }
+> = {
+  myTwoWeeks: { filter: () => ({ assignees: ["@me"], lookaheadDays: 14 }), boundaryUp: 1, boundaryDown: 1 },
+  lowFloat: { filter: () => ({ floatMaxDays: 5 }), boundaryUp: 0, boundaryDown: 0, cpHighlight: true },
+  overdue: { filter: () => ({ overdueOnly: true }), boundaryUp: 0, boundaryDown: 0 },
+  milestoneHandoff: { filter: () => ({ milestonesOnly: true }), boundaryUp: 1, boundaryDown: 1 },
+};
 
 export function displayActions(set: AppSet, get: AppGet): DisplayActions {
   return {
@@ -167,6 +179,20 @@ export function displayActions(set: AppSet, get: AppGet): DisplayActions {
         s.viewSpec.boundaryUp = 0;
         s.viewSpec.boundaryDown = 0;
         s.cpHighlight = true;
+      });
+      get().fit();
+    },
+    // よく使う絞り込みのプリセット（左パネルのチップ）。フィルタを置き換え、フォーカスを外して一致のみ表示にする。
+    applyQuickPreset: (id) => {
+      const p = QUICK_PRESETS[id];
+      if (!p) return;
+      set((s) => {
+        s.viewSpec.displayMode = "ISOLATE";
+        s.viewSpec.focus = null;
+        s.viewSpec.filter = p.filter();
+        s.viewSpec.boundaryUp = p.boundaryUp;
+        s.viewSpec.boundaryDown = p.boundaryDown;
+        if (p.cpHighlight) s.cpHighlight = true;
       });
       get().fit();
     },

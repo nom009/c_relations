@@ -3,7 +3,7 @@
 // いずれも Undo 対象外の表示状態（つなぐモードの接続/切断は taskActions の CRUD 経由で Undo 可）。
 // ============================================================================
 import { newId } from "../../domain";
-import { LS_ME, writePref } from "../prefs";
+import { LS_GRAPH_LAYOUT, LS_ME, writePref } from "../prefs";
 import type { AppGet, AppSet, AppState } from "../storeTypes";
 import { noSelection } from "../storeUtils";
 
@@ -13,6 +13,9 @@ type UiActions = Pick<
   | "fit"
   | "setMe"
   | "showToast"
+  | "setGraphLayout"
+  | "relayout"
+  | "setFilterPanelOpen"
   | "setEditing"
   | "setSelection"
   | "setSelectedIds"
@@ -54,6 +57,21 @@ export function uiActions(set: AppSet, get: AppGet): UiActions {
     },
 
     // ---- 表示状態（Undo対象外）----
+    setGraphLayout: (v) => {
+      writePref(LS_GRAPH_LAYOUT, v);
+      set((s) => {
+        s.graphLayout = v;
+        s.relayoutNonce += 1;
+      });
+    },
+    relayout: () =>
+      set((s) => {
+        s.relayoutNonce += 1;
+      }),
+    setFilterPanelOpen: (open) =>
+      set((s) => {
+        s.filterPanelOpen = open;
+      }),
     setEditing: (id) =>
       set((s) => {
         s.editingId = id;

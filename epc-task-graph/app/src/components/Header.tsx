@@ -3,13 +3,13 @@ import { Icon } from "./workspace/Icon";
 //   デモ生成・Export/Import・保存状態。
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
-import { useApp, selectActiveCalendar, selectReadOnly, flushPersistence } from "../store/store";
+import { useApp, selectActiveCalendar, selectGraphLayout, selectReadOnly, flushPersistence } from "../store/store";
 import { API_MODE, DEMO_MODE } from "../storage/mode";
 import { modKey, modShiftKey } from "./keyboard";
 import { selectCpm } from "../store/selectors";
 import { downloadJson } from "../store/backup";
 import { useSelectedTask } from "../store/hooks";
-import { validateDoc, parseDoc, cloneDocWithNewIds, wbsPath, toMspdi, parseMspdi, emptyDoc, migrateDoc, repairDoc, toCsv, fromCsv, csvTemplate, decodeCsvBytes, planCsvMerge, type CsvImportResult, type CsvMergePlan, type MspdiImportResult, type MspdiParsed } from "../domain";
+import { validateDoc, parseDoc, cloneDocWithNewIds, wbsPath, toMspdi, parseMspdi, emptyDoc, initialViewStateFor, migrateDoc, repairDoc, toCsv, fromCsv, csvTemplate, decodeCsvBytes, planCsvMerge, type CsvImportResult, type CsvMergePlan, type MspdiImportResult, type MspdiParsed } from "../domain";
 import { MessageListDialog } from "./workspace/MessageListDialog";
 import { CsvMergeDialog } from "./workspace/CsvMergeDialog";
 import { MspdiImportDialog } from "./workspace/MspdiImportDialog";
@@ -187,9 +187,14 @@ function ActionsMenu({
       </button>
       {open ? (
         <div className="menu-pop">
-          {item("自動整列（表示中）", () =>
-            useApp.getState().runners.layoutVisible?.(),
-          )}
+          {item("自動整列（表示中）", () => {
+            const st = useApp.getState();
+            // 自動配置中は表示座標が保存位置と別なので、保存モードへ切り替えてから保存位置を整列する。
+            const wasAuto = selectGraphLayout(st) === "auto";
+            if (wasAuto) st.setGraphLayout("saved");
+            st.runners.layoutVisible?.();
+            if (wasAuto) st.showToast("配置を『保存』に切り替えて整列しました");
+          })}
           {item("全体整列（Worker）", () => useApp.getState().layoutAll())}
           {!readOnly ? (
             <>
@@ -300,6 +305,7 @@ export function Header({
           return;
         }
         if (!(await flushPersistence().then(() => true, () => false))) return;
+        doc.viewState = initialViewStateFor(doc.tasks);
         app().loadDoc(doc);
         app().layoutAll();
         app().showToast(
@@ -437,6 +443,7 @@ export function Header({
     }
     if (!(await flushPersistence().then(() => true, () => false))) return;
     setMspdiDialog(null);
+    doc.viewState = initialViewStateFor(doc.tasks);
     app().loadDoc(doc);
     app().layoutAll(); // 位置(0,0)を左→右DAGへ整列
     app().showToast(

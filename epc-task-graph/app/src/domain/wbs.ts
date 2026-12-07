@@ -1,7 +1,8 @@
 // ============================================================================
 // WBS 階層ヘルパー（§2.7）。wbsCode（例 "1.2.3"）のプレフィックスが木を定義する。
 // ============================================================================
-import type { Task } from './types';
+import type { Task, ViewState } from './types';
+import { LARGE_PROJECT_TASKS } from './constants';
 
 export function isWbsPrefix(prefix: string, code: string): boolean {
   if (!prefix) return false;
@@ -35,6 +36,12 @@ export function allTopPrefixes(tasks: Task[]): string[] {
     if (segs.length >= 1) set.add(segs[0]);
   }
   return [...set];
+}
+
+// 取込直後の表示階層。大規模案件は最上位 WBS ごとの集約（Lv1）から始め、小規模は従来どおり Lv2 まで展開。
+export function initialViewStateFor(tasks: Task[]): ViewState {
+  if (tasks.length >= LARGE_PROJECT_TASKS) return { collapsedWbs: allTopPrefixes(tasks), expandLevel: 1 };
+  return { collapsedWbs: [], expandLevel: 2 };
 }
 
 // パンくず用の累積プレフィックス列（"1", "1.2", "1.2.3"）。
