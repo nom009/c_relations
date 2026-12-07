@@ -264,8 +264,8 @@ describe('MSPDI 取込（MS Project 形式: カレンダー・ラグ換算・要
     expect(r.dependencies).toHaveLength(6);
     expect(r.cycle).toBeNull();
     const by = Object.fromEntries(r.tasks.map((t) => [t.name, t]));
-    expect(by['基本設計']).toMatchObject({ assignee: '設計部', discipline: 'E', notes: '' });
-    expect(by['詳細設計'].notes).toBe('フェーズ: 基本計画');
+    expect(by['基本設計']).toMatchObject({ assignee: '設計部', discipline: 'E', wbsCode: '1', notes: 'MS Project WBS: 1.1' });
+    expect(by['詳細設計'].notes).toBe('MS Project WBS: 1.2\nフェーズ: 基本計画');
     expect(by['機器発注'].discipline).toBe('P');
     const lag = r.dependencies.find(
       (d) => d.predecessorId === by['基本設計'].id && d.successorId === by['詳細設計'].id,
@@ -281,7 +281,7 @@ describe('MSPDI 取込（MS Project 形式: カレンダー・ラグ換算・要
     expect(r.tasks.find((t) => t.name === '基本設計')).toMatchObject({
       assignee: '',
       discipline: 'C',
-      notes: '担当部門: 設計部',
+      notes: 'MS Project WBS: 1.1\n担当部門: 設計部',
     });
   });
 

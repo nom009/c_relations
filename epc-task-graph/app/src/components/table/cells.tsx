@@ -3,6 +3,8 @@
 // ============================================================================
 import {
   DISC_COLOR_ON,
+  DISC_LABEL,
+  DISC_LETTER,
   STATUS_LABEL,
   type Discipline,
   type Status,
@@ -56,8 +58,8 @@ export const EDITABLE_COLUMNS: TableColumnKey[] = [
 // チップは白文字が乗るため WCAG AA 安全版の工種色（DISC_COLOR_ON）を使う。
 export function DiscChip({ d }: { d: Discipline }) {
   return (
-    <span className="disc-chip" style={{ background: DISC_COLOR_ON[d] }} title={d}>
-      {d}
+    <span className="disc-chip" style={{ background: DISC_COLOR_ON[d] }} title={DISC_LABEL[d]}>
+      {DISC_LETTER[d]}
     </span>
   );
 }

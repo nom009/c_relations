@@ -284,6 +284,7 @@ export interface MspdiTaskRaw {
   uid: string;
   name: string;
   wbs: string;
+  group: string; // 本アプリの WBS（直近の上位要約タスクの WBS。アウトラインが無ければ自分の WBS）
   level: number; // OutlineLevel（無ければ NaN）
   summary: boolean;
   root: boolean;
@@ -437,6 +438,9 @@ export function parseMspdi(xml: string): MspdiParsed {
   let skipped = 0;
   let dupUid = 0;
   const seenUid = new Set<string>();
+  // アウトライン上の祖先の要約タスク（MS Project の作業タスクは自分専用の WBS を持つため、
+  // 本アプリでは直近の要約タスクの WBS を所属先にする。本アプリの書き出しは両者が同じ）。
+  const outline: { level: number; code: string }[] = [];
   const tasksXml = section(xml, 'Tasks') || xml;
   for (const b0 of blocksOf(tasksXml, 'Task')) {
     const linkBlocks = blocksOf(b0, 'PredecessorLink');
@@ -462,6 +466,12 @@ export function parseMspdi(xml: string): MspdiParsed {
     const root = summary && (uid === '0' || level === 0);
     const wbs = decXml(field(b, 'WBS') || field(b, 'OutlineNumber')).trim();
     const name = decXml(field(b, 'Name'));
+    let group = wbs;
+    if (Number.isFinite(level) && !root) {
+      while (outline.length && outline[outline.length - 1].level >= level) outline.pop();
+      if (summary) outline.push({ level, code: wbs });
+      else if (outline.length) group = outline[outline.length - 1].code || wbs;
+    }
     if (summary) {
       const code = wbs;
       const nm = name.trim().slice(0, WBS_NAME_MAX);
@@ -512,6 +522,7 @@ export function parseMspdi(xml: string): MspdiParsed {
       uid,
       name,
       wbs,
+      group,
       level,
       summary,
       root,
@@ -648,7 +659,7 @@ export interface MspdiImportResult {
   info: string[];
   warnings: string[];
   cycle: string[] | null; // 循環があればその経路（タスク名）。null なら DAG
-  expected: Map<string, { start: string; finish: string | null }>; // タスクID → MS Project の日付
+  expected: Map<string, { start: string; finish: string | null; wbs: string }>; // タスクID → MS Project の日付と WBS
 }
 
 interface Leaf {
@@ -710,7 +721,8 @@ export function buildMspdiImport(parsed: MspdiParsed, options: MspdiImportOption
     const res = parsed.resources.get(raw.uid) ?? [];
     const assignee =
       o.assigneeField === 'resource' ? res.join('、') : o.assigneeField ? raw.ext.get(o.assigneeField) ?? '' : '';
-    const notes: string[] = raw.notes ? [raw.notes] : [];
+    const notes: string[] = raw.wbs && raw.wbs !== raw.group ? [`MS Project WBS: ${raw.wbs}`] : [];
+    if (raw.notes) notes.push(raw.notes);
     if (o.notesFromFields)
       for (const f of parsed.fields) {
         const v = f.id === o.assigneeField ? '' : raw.ext.get(f.id);
@@ -737,7 +749,7 @@ export function buildMspdiImport(parsed: MspdiParsed, options: MspdiImportOption
     const task = makeTask(
       {
         name: raw.name || '（無題）',
-        wbsCode: raw.wbs,
+        wbsCode: raw.group,
         discipline: disciplineOf(top),
         durationDays: dur,
         isMilestone: raw.milestone,
@@ -907,7 +919,7 @@ export function buildMspdiImport(parsed: MspdiParsed, options: MspdiImportOption
   const directDeps = toDeps(direct);
   const expDeps = toDeps(expandedP);
   const tasks = leaves.map((l) => l.task);
-  const nameOf = new Map(tasks.map((t) => [t.id, t.wbsCode ? `${t.wbsCode} ${t.name}` : t.name]));
+  const nameOf = new Map(leaves.map((l) => [l.task.id, l.raw.wbs ? `${l.raw.wbs} ${l.task.name}` : l.task.name]));
 
   // ---- 循環検出: 要約展開で生じた循環は展開側を外して解消し、元から循環していればエラー ----
   let dependencies = [...directDeps, ...expDeps];
@@ -945,7 +957,7 @@ export function buildMspdiImport(parsed: MspdiParsed, options: MspdiImportOption
   }
 
   // ---- 期待日付（MS Project の日付）と統計 ----
-  const expected = new Map<string, { start: string; finish: string | null }>();
+  const expected = new Map<string, { start: string; finish: string | null; wbs: string }>();
   let minStart: number | null = null;
   let maxFinish: number | null = null;
   for (const l of leaves) {
@@ -956,7 +968,11 @@ export function buildMspdiImport(parsed: MspdiParsed, options: MspdiImportOption
     }
     if (!l.anchored) continue;
     const zero = l.task.isMilestone || l.task.durationDays === 0;
-    expected.set(l.task.id, { start: isoOfDay(l.appES), finish: zero ? null : isoOfDay(cal.prev(l.appEF - 1)) });
+    expected.set(l.task.id, {
+      start: isoOfDay(l.appES),
+      finish: zero ? null : isoOfDay(cal.prev(l.appEF - 1)),
+      wbs: l.raw.wbs,
+    });
   }
   const links: Record<DependencyType, number> = { FS: 0, SS: 0, FF: 0, SF: 0 };
   for (const d of dependencies) links[d.type]++;
@@ -1024,7 +1040,7 @@ export function checkMspdiDates(r: MspdiImportResult, limit = 10): MspdiDateChec
     if (!e || !c) continue;
     if (c.esDate === e.start && (e.finish == null || c.finishDate === e.finish)) matched++;
     else if (mismatches.length < limit)
-      mismatches.push({ name: t.name, wbs: t.wbsCode, msStart: e.start, msFinish: e.finish, appStart: c.esDate, appFinish: c.finishDate });
+      mismatches.push({ name: t.name, wbs: e.wbs, msStart: e.start, msFinish: e.finish, appStart: c.esDate, appFinish: c.finishDate });
   }
   return { matched, total: r.expected.size, mismatches };
 }
