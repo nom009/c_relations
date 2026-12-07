@@ -10,6 +10,14 @@ export const DISC_LABEL: Record<Discipline, string> = {
   OTHER: 'その他',
 };
 
+// 1文字幅の工種バッジ（.disc-letter）用。OTHER はそのままだと枠からはみ出す。
+export const DISC_LETTER: Record<Discipline, string> = {
+  E: 'E',
+  P: 'P',
+  C: 'C',
+  OTHER: '他',
+};
+
 export const STATUS_LABEL: Record<Status, string> = {
   NOT_STARTED: '未着手',
   IN_PROGRESS: '進行中',

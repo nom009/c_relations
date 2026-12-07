@@ -7,6 +7,7 @@ import {
   DISCIPLINES,
   STATUSES,
   DISC_LABEL,
+  DISC_LETTER,
   MAX_DAYS,
   STATUS_LABEL,
   finishVariance,
@@ -362,7 +363,7 @@ export function RightPanel() {
     <div className="panel right redesigned-inspector">
       <div className="inspector-title">
         <span className={"disc-letter " + task.discipline}>
-          {task.discipline}
+          {DISC_LETTER[task.discipline]}
         </span>
         <span>
           {DISC_LABEL[task.discipline]}

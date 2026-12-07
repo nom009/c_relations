@@ -8,6 +8,7 @@ import {
 } from "../../domain/insights";
 import {
   DISC_LABEL,
+  DISC_LETTER,
   STATUS_LABEL,
   addCalendarDays,
   daysBetween,
@@ -359,7 +360,7 @@ export function Overview({
                 >
                   <span className="phase-label">
                     <b className={"disc-letter " + g.discipline}>
-                      {g.discipline}
+                      {DISC_LETTER[g.discipline]}
                     </b>
                     <span>
                       {DISC_LABEL[g.discipline]}
