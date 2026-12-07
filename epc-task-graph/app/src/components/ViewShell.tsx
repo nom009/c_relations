@@ -274,9 +274,26 @@ function Tab({
   );
 }
 
+// ツールバー帯の幅がこれ未満なら compact（タブと操作群が重ならないよう操作群を詰める）。
+const COMPACT_BAR_WIDTH = 820;
+
 export function ViewShell() {
   const activeView = useApp((s) => s.activeView);
   const critical = useApp((s) => s.cpHighlight);
+
+  // 作業領域が狭いとき（絞り込みドロワーを開いた等）は、ツールバーを詰める（クリティカルパスはアイコンのみ）。
+  const barRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width;
+      if (typeof w === "number") setCompact(w < COMPACT_BAR_WIDTH);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // グラフへ復帰した時: 選択対象を必ず見せる（祖先WBS展開＋センタリング）。§12.2。
   useEffect(() => {
@@ -300,7 +317,7 @@ export function ViewShell() {
 
   return (
     <div className="viewshell">
-      <div className="viewtabs-bar">
+      <div ref={barRef} className={"viewtabs-bar" + (compact ? " compact" : "")}>
         <div className="viewtabs">
           {VIEW_NAV.map((v) => (
             <Tab key={v.id} view={v.id} label={v.label} hint={v.key} />
@@ -332,11 +349,13 @@ export function ViewShell() {
           <button
             className={"btn critical-toggle" + (critical ? " on" : "")}
             aria-pressed={critical}
+            aria-label="クリティカルパス"
+            title="クリティカルパスを強調"
             data-testid="cp-toggle"
             onClick={() => useApp.getState().toggleCpHighlight()}
           >
             <Icon name="graph" size={15} />
-            クリティカルパス
+            <span className="ct-label">クリティカルパス</span>
           </button>
           <HelpButton />
         </div>

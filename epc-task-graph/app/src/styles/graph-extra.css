@@ -321,6 +321,8 @@
 .filter-banner .fb-label {
   font-weight: 700;
   color: var(--accent-text);
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 .filter-banner .fb-desc {
   color: var(--ink);
@@ -335,6 +337,7 @@
   border-radius: 999px;
   padding: 1px 9px;
   flex: 0 0 auto;
+  white-space: nowrap;
 }
 .filter-banner .fb-clear {
   margin-left: auto;
@@ -447,6 +450,13 @@
   font-size: 14px;
   line-height: 1;
 }
+/* 自動配置を要求したが上限超で保存位置のまま表示しているときの注記 */
+.connectbar .layout-note {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
 /* 表示ノードが多すぎるときの案内（フォーカスバーの下に出す） */
 .many-nodes-banner {
   position: absolute;
@@ -475,6 +485,40 @@
 }
 .many-nodes-banner b {
   color: #fff;
+}
+/* フィルタで 0 件のときの案内（キャンバス中央） */
+.graph-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  width: max-content;
+  max-width: min(420px, calc(100% - 24px));
+  padding: 18px 22px;
+  background: #fff;
+  border: 1px solid #e4e9f2;
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  text-align: center;
+  pointer-events: auto;
+}
+.graph-empty .graph-empty-title {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink);
+}
+.graph-empty .graph-empty-hint {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.graph-empty .graph-empty-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
 }
 /* ---- 接続エフェクト「魔術回路」: 放電する接続線＋両端ノードに走る発光回路 ---- */
 /* つなぐモードの始点ノード: 回路が起動待ちで脈動 */

@@ -81,9 +81,28 @@ function gridPackOverview(vnodes: VisibleNode[]): VisibleNode[] {
 // 400 を超える表示は従来どおり保存位置（dagre 同期計算の負荷と判読性の上限）。
 const AUTO_LAYOUT_MAX = 400;
 const MANY_NODES_THRESHOLD = 300;
+const READABLE_ZOOM = 0.6; // LOD (<0.4) より上で文字が読める倍率
+const FIT_PAD = 40;
+const TOP_OVERLAY = 56; // ConnectBar 等の上部オーバーレイ分
 function autoNodeSize(n: VisibleNode): { w: number; h: number } {
   if (n.kind === 'aggregate') return { w: 172, h: 120 };
   return n.task.isMilestone ? { w: 160, h: 40 } : { w: 186, h: 72 };
+}
+
+interface AutoBounds {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+// 描画に使う表示ノードと、自動配置の状態（auto=自動配置中 / overLimit=自動を要求したが上限超で保存位置）。
+interface GraphView {
+  nodes: VisibleNode[];
+  auto: boolean;
+  gen: number;
+  overLimit: boolean;
+  bounds: AutoBounds | null;
 }
 
 // 再生成で React Flow の選択フラグが消えると onSelectionChange({}) が走り、ストアの選択まで
@@ -159,7 +178,7 @@ function FocusBar() {
 
 // つなぐモードのツールバー＋状態ヒント（クリックで接続/切断・電撃演出つき）。
 // 配置（自動｜保存）もここに置く＝上部のビュー切替ツールバーを広げない。
-function ConnectBar() {
+function ConnectBar({ overLimit }: { overLimit?: boolean }) {
   const connectMode = useApp((s) => s.connectMode);
   const connectSource = useApp((s) => s.connectSource);
   const srcName = useApp((s) => (s.connectSource ? nameOf(s.connectSource) : ''));
@@ -180,7 +199,7 @@ function ConnectBar() {
           className={'btn' + (layoutMode === 'auto' ? ' on' : '')}
           aria-pressed={layoutMode === 'auto'}
           data-testid="layout-auto"
-          title="自動＝表示中のノードだけを見やすく並べ直す（保存位置は変えない）"
+          title={`自動＝表示中のノードだけを見やすく並べ直す（保存位置は変えない）。表示 ${AUTO_LAYOUT_MAX} 件まで`}
           onClick={() => useApp.getState().setGraphLayout('auto')}
         >
           自動
@@ -206,6 +225,15 @@ function ConnectBar() {
           </button>
         ) : null}
       </div>
+      {overLimit && layoutMode === 'auto' ? (
+        <span
+          className="layout-note"
+          data-testid="layout-overlimit"
+          title={`自動配置は表示 ${AUTO_LAYOUT_MAX} 件まで。絞り込むか WBS でまとめると自動で並びます`}
+        >
+          {AUTO_LAYOUT_MAX}件超のため保存位置
+        </span>
+      ) : null}
       {connectMode ? (
         <span className="connect-hint" data-testid="connect-hint">
           {connectSource ? (
@@ -269,6 +297,8 @@ export function CanvasArea() {
   // 非表示中（他ビュー表示時）に Delete で選択ノードが消えないよう、グラフ表示時だけ有効化。
   const graphActive = useApp((s) => s.activeView === 'graph');
   const readOnly = useApp(selectReadOnly);
+  const me = useApp((s) => s.me);
+  const meHasTasks = useApp((s) => s.tasks.some((t) => t.assignee === s.me));
   const focus = viewSpec.focus;
   const rf = useReactFlow();
   const dragSrc = useRef<string | null>(null);
@@ -300,29 +330,54 @@ export function CanvasArea() {
     c: viewSpec.collapsedWbs,
     n: relayoutNonce,
   });
-  const autoCache = useRef<{ key: string; pos: Map<string, Position>; gen: number } | null>(null);
+  const autoCache = useRef<{ key: string; pos: Map<string, Position>; gen: number; bounds: AutoBounds } | null>(null);
   const autoGen = useRef(0);
+  // 上限超（自動を要求したが保存位置で表示）でも、キーが変わるたびにフィットするための世代。
+  const overCache = useRef<{ key: string; gen: number } | null>(null);
+  const areaRef = useRef<HTMLDivElement>(null);
   // 自動配置のノードをドラッグした位置（再配置のたび＝gen が変わるたびに無効）。
   const [moved, setMoved] = useState<{ gen: number; pos: Record<string, Position> } | null>(null);
-  const view = useMemo(() => {
+  const view = useMemo<GraphView>(() => {
     const vnodes = derived.visibleNodes;
     const packed = gridPackOverview(vnodes);
     if (packed !== vnodes) {
       autoCache.current = null;
-      return { nodes: packed, auto: false, gen: autoGen.current };
+      return { nodes: packed, auto: false, gen: autoGen.current, overLimit: false, bounds: null };
     }
-    if (layoutMode !== 'auto' || vnodes.length < 2 || vnodes.length > AUTO_LAYOUT_MAX) {
+    if (layoutMode !== 'auto' || vnodes.length < 2) {
       autoCache.current = null;
-      return { nodes: vnodes, auto: false, gen: autoGen.current };
+      return { nodes: vnodes, auto: false, gen: autoGen.current, overLimit: false, bounds: null };
+    }
+    if (vnodes.length > AUTO_LAYOUT_MAX) {
+      autoCache.current = null;
+      if (!overCache.current || overCache.current.key !== layoutKey) {
+        autoGen.current += 1;
+        overCache.current = { key: layoutKey, gen: autoGen.current };
+      }
+      return { nodes: vnodes, auto: false, gen: overCache.current.gen, overLimit: true, bounds: null };
     }
     let cache = autoCache.current;
     if (!cache || cache.key !== layoutKey) {
+      // 1 段の目安幅＝読める倍率で画面に収まる幅（画面が見えていないときは既定値）。再配置のキーには含めない。
+      const cw = areaRef.current?.clientWidth ?? 0;
+      const targetWidth = cw < 200 ? 1000 : Math.max(600, (cw - 2 * FIT_PAD) / READABLE_ZOOM);
       const pos = layoutSized(
         vnodes.map((n) => ({ id: n.id, ...autoNodeSize(n) })),
         derived.visibleEdges,
+        { targetWidth },
       );
+      const bounds: AutoBounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+      for (const n of vnodes) {
+        const p = pos[n.id];
+        if (!p) continue;
+        const s = autoNodeSize(n);
+        bounds.minX = Math.min(bounds.minX, p.x);
+        bounds.minY = Math.min(bounds.minY, p.y);
+        bounds.maxX = Math.max(bounds.maxX, p.x + s.w);
+        bounds.maxY = Math.max(bounds.maxY, p.y + s.h);
+      }
       autoGen.current += 1;
-      cache = { key: layoutKey, pos: new Map(Object.entries(pos)), gen: autoGen.current };
+      cache = { key: layoutKey, pos: new Map(Object.entries(pos)), gen: autoGen.current, bounds };
       autoCache.current = cache;
     }
     const pos = cache.pos;
@@ -331,11 +386,16 @@ export function CanvasArea() {
       const p = mv?.[n.id] ?? pos.get(n.id);
       return p ? { ...n, position: p } : n;
     });
-    return { nodes, auto: true, gen: cache.gen };
+    return { nodes, auto: true, gen: cache.gen, overLimit: false, bounds: cache.bounds };
   }, [derived, layoutMode, layoutKey, moved]);
   const displayNodes = view.nodes;
-  const autoView = useRef({ auto: false, gen: 0 });
-  autoView.current = { auto: view.auto, gen: view.gen };
+  const autoView = useRef<{ auto: boolean; overLimit: boolean; gen: number; bounds: AutoBounds | null }>({
+    auto: false,
+    overLimit: false,
+    gen: 0,
+    bounds: null,
+  });
+  autoView.current = { auto: view.auto, overLimit: view.overLimit, gen: view.gen, bounds: view.bounds };
 
   // 通電エフェクト: 直前に接続したエッジを一時的に「energized」にして電撃アニメを走らせる。
   const lastConnected = useApp((s) => s.lastConnected);
@@ -373,27 +433,51 @@ export function CanvasArea() {
   useEffect(() => {
     if (prevFilterKey.current === filterKey) return;
     prevFilterKey.current = filterKey;
-    // 自動配置中は再配置後のフィット（下）に任せる（二重フィット防止）。
-    if (autoView.current.auto) return;
+    // 自動配置中・上限超（保存位置）は、キー変化時の再フィット（下）に任せる（二重フィット防止）。
+    if (autoView.current.auto || autoView.current.overLimit) return;
     const id = setTimeout(() => rf.fitView({ duration: 500, padding: 0.22 }), 90);
     return () => clearTimeout(id);
   }, [filterKey, rf]);
 
-  // 自動配置の再配置後は結果へフィット（フォーカス中は起点タスクへ）。
-  // 他ビュー表示中に再配置された場合は、グラフに戻ったときに行う。
+  // 自動配置の再配置後は結果へフィット（フォーカス中は起点タスクへ）。上限超で保存位置のままでも、
+  // キーが変わったら同様にフィットする。他ビュー表示中に再配置された場合は、グラフに戻ったときに行う。
+  // 画面に収めると文字が読めない大きさ（< READABLE_ZOOM）になる自動配置は、左上から読める倍率で表示する。
   const autoOn = view.auto;
+  const overLimit = view.overLimit;
   const layoutGen = view.gen;
   const fittedGen = useRef(layoutGen);
+  const fitAuto = useCallback(() => {
+    const el = areaRef.current;
+    const b = autoView.current.bounds;
+    const cw = el?.clientWidth ?? 0;
+    const ch = el?.clientHeight ?? 0;
+    if (!el || !b || cw < 200 || ch < 200) {
+      rf.fitView({ duration: 500, padding: 0.22 });
+      return;
+    }
+    const W = Math.max(1, b.maxX - b.minX);
+    const H = Math.max(1, b.maxY - b.minY);
+    const z = Math.min((cw - 2 * FIT_PAD) / W, (ch - 2 * FIT_PAD - TOP_OVERLAY) / H);
+    if (z >= READABLE_ZOOM) {
+      rf.fitView({ duration: 500, padding: 0.22 });
+      return;
+    }
+    rf.setViewport(
+      { x: FIT_PAD - b.minX * READABLE_ZOOM, y: FIT_PAD + TOP_OVERLAY - b.minY * READABLE_ZOOM, zoom: READABLE_ZOOM },
+      { duration: 500 },
+    );
+  }, [rf]);
   useEffect(() => {
-    if (!autoOn || !graphActive || fittedGen.current === layoutGen) return;
+    if (!(autoOn || overLimit) || !graphActive || fittedGen.current === layoutGen) return;
     fittedGen.current = layoutGen;
     const id = setTimeout(() => {
       const st = useApp.getState();
       if (st.viewSpec.focus) st.runners.centerSelected?.();
+      else if (autoView.current.auto) fitAuto();
       else rf.fitView({ duration: 500, padding: 0.22 });
     }, 90);
     return () => clearTimeout(id);
-  }, [layoutGen, autoOn, graphActive, rf]);
+  }, [layoutGen, autoOn, overLimit, graphActive, rf, fitAuto]);
 
   // 配置を「保存」へ戻したときは、保存位置へノードが戻るのでフィットし直す。
   const prevLayoutMode = useRef(layoutMode);
@@ -640,11 +724,54 @@ export function CanvasArea() {
 
   const st = derived.stats;
   const showMany = manyCount > MANY_NODES_THRESHOLD && !manyDismissed && !focus && !connectMode;
+  // フィルタで 0 件のとき、空の画面に案内を出す（「自分」で絞って 0 件＝担当部署の設定違いが典型）。
+  const showEmpty = isFilterActive(viewSpec.filter) && st.visible === 0 && !focus;
+  const usesMe = !!viewSpec.filter.assignees?.includes('@me') && !meHasTasks;
   return (
-    <div className={'canvas-area' + (connectMode ? ' connect-mode' : '')} onDoubleClick={onPaneDbl}>
+    <div
+      ref={areaRef}
+      className={'canvas-area' + (connectMode ? ' connect-mode' : '')}
+      onDoubleClick={onPaneDbl}
+    >
       {focus ? <FocusBar /> : null}
       {showMany ? <ManyNodesBanner count={manyCount} onDismiss={dismissMany} /> : null}
-      <ConnectBar />
+      <ConnectBar overLimit={view.overLimit} />
+      {showEmpty ? (
+        <div
+          className="graph-empty"
+          data-testid="graph-empty"
+          role="status"
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          <p className="graph-empty-title">条件に一致するタスクはありません</p>
+          {usesMe ? (
+            <p className="graph-empty-hint">
+              「自分（{me}）」が担当のタスクがありません。左パネルの <b>詳細設定 → あなたの担当部署</b>{' '}
+              を、取り込んだデータの担当名（例: 部署名）に合わせてください。
+            </p>
+          ) : null}
+          <div className="graph-empty-actions">
+            <button
+              className="btn"
+              data-testid="graph-empty-clear"
+              onClick={() => {
+                const s = useApp.getState();
+                s.clearFilter();
+                s.clearFocus();
+              }}
+            >
+              すべて表示
+            </button>
+            <button
+              className="btn"
+              data-testid="graph-empty-filter"
+              onClick={() => useApp.getState().setFilterPanelOpen(true)}
+            >
+              絞り込みを開く
+            </button>
+          </div>
+        </div>
+      ) : null}
       <ReactFlow
         nodes={nodes}
         edges={edges}

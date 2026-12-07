@@ -1658,6 +1658,21 @@ button svg {
 .view-toolbar-actions {
   min-width: 0;
 }
+/* タブは縮めない（縮むと右の操作群に食い込んで重なる）。狭い画面（≤760px）は従来どおり折り返し */
+@media (min-width: 761px) {
+  .viewtabs {
+    flex: 0 0 auto;
+  }
+}
+/* 作業領域が狭いとき（ViewShell が .compact を付与）: クリティカルパスはアイコンのみにして操作群を詰める */
+.viewtabs-bar.compact .critical-toggle .ct-label {
+  display: none;
+}
+@media (min-width: 951px) {
+  .viewtabs-bar.compact .view-toolbar-actions {
+    gap: 8px;
+  }
+}
 .viewtab,
 .help-btn,
 .graph-density,
