@@ -76,7 +76,7 @@ function barTitle(t: Task, c: CpmTaskResult): string {
 type Tick = { off: number; label: string; lead?: boolean; weekend?: boolean };
 
 // 2段の時間目盛り（上段=大区切り・下段=小区切り）。日幅に応じて粒度を切り替える:
-//   日幅 < 2.5 … 年 / 月　　2.5〜16 … 年月 / 週（月曜の日付）　　16 以上 … 年月 / 日
+//   日幅 < 2.5 … 年 / 月 ・ 2.5〜16 … 年月 / 週（月曜の日付） ・ 16 以上 … 年月 / 日
 // 表示開始が区切りの途中でも何年何月か分かるよう、左端に先頭ラベル（lead）を置く（次の区切りと重ならない時だけ）。
 function timeScale(
   dataDate: string,

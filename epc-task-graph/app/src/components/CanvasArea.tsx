@@ -36,7 +36,8 @@ import { useApp, explainReject, nameOf, selectGraphLayout, selectReadOnly } from
 import { useCpm, useVisibleGraph } from '../store/hooks';
 import { nodeTypes } from './nodes';
 import { CircuitConnectionLine, edgeTypes } from './circuitFx';
-import { isShortcutBlocked, modKey } from './keyboard';
+import { isShortcutBlocked } from './keyboard';
+import { LS_GRAPH_TIPS_HIDDEN, readPref, writePref } from '../store/prefs';
 
 // React Flow 標準UI（コントロール/ミニマップ/支援技術向け説明）の日本語化。参照を固定するためモジュール定数。
 const DIRECTION_LABEL: Record<string, string> = { up: '上', down: '下', left: '左', right: '右' };
@@ -521,6 +522,13 @@ export function CanvasArea() {
   }, [manyCount]);
   const dismissMany = useCallback(() => setManyDismissed(true), []);
 
+  // 操作ヒント（初回向け）。閉じたら端末に記憶して以後は件数だけを出す。キー一覧は「？ 使い方」に集約。
+  const [tipsHidden, setTipsHidden] = useState(() => readPref(LS_GRAPH_TIPS_HIDDEN) === '1');
+  const hideTips = useCallback(() => {
+    setTipsHidden(true);
+    writePref(LS_GRAPH_TIPS_HIDDEN, '1');
+  }, []);
+
   const onNodesChange = useCallback((ch: NodeChange<Node<RFNodeData>>[]) => setNodes((nds) => applyNodeChanges(ch, nds)), []);
   const onEdgesChange = useCallback((ch: EdgeChange<Edge>[]) => setEdges((eds) => applyEdgeChanges(ch, eds)), []);
   const onNodeDragStop = useCallback((_e: unknown, node: Node, dragged?: Node[]) => {
@@ -830,8 +838,24 @@ export function CanvasArea() {
         />
         <Controls showInteractive={!readOnly} />
       </ReactFlow>
-      <div className="hint">
-        空白ダブルクリックで作成 · ハンドルからドラッグで接続 · N/Tab/Enter/H/F/1-3/Delete/{modKey('Z')} · 表示 {st.visible} / 全 {st.total}
+      <div className="canvas-status" data-testid="canvas-status">
+        {tipsHidden || readOnly ? null : (
+          <span className="canvas-tips">
+            空白をダブルクリックで作成 · ハンドルをドラッグで接続 · キー操作は「？ 使い方」
+            <button
+              type="button"
+              className="canvas-tips-close"
+              aria-label="操作ヒントを閉じる"
+              title="今後は表示しない"
+              onClick={hideTips}
+            >
+              ×
+            </button>
+          </span>
+        )}
+        <span className="canvas-count">
+          表示 <b>{st.visible.toLocaleString()}</b> / 全 {st.total.toLocaleString()}
+        </span>
       </div>
     </div>
   );

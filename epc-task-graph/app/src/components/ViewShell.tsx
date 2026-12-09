@@ -214,7 +214,13 @@ function HelpButton() {
               <kbd>H</kbd> 選択タスクの関係先をハイライト（世代指定可）
             </li>
             <li>
-              <kbd>N</kbd> 新規タスク ／ <kbd>Tab</kbd> 後続を作成
+              <kbd>N</kbd> 新規タスク ／ <kbd>Tab</kbd> 後続を作成 ／ 空白をダブルクリックでも作成
+            </li>
+            <li>
+              <kbd>Enter</kbd> 名前を編集 ／ <kbd>F</kbd> 全体を表示 ／ <kbd>1</kbd>〜<kbd>3</kbd> WBSの展開レベル
+            </li>
+            <li>
+              <kbd>E</kbd> 集約を展開 ／ <kbd>[</kbd> <kbd>]</kbd> ハイライトの世代を増減
             </li>
             <li>
               <kbd>Delete</kbd> 削除 ／ <kbd>{MOD_LABEL}</kbd>+<kbd>Z</kbd> 取り消し

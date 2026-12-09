@@ -317,18 +317,69 @@ input {
   position: relative;
   min-width: 0;
 }
-.hint {
+/* グラフ下部の状態ピル（件数＋閉じられる初回ヒント）。暗いスラブにせず、キャンバスに溶け込ませる */
+.canvas-status {
   position: absolute;
-  bottom: 8px;
+  bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 5;
-  background: rgba(15, 23, 42, 0.8);
-  color: #e2e8f0;
-  padding: 4px 10px;
-  border-radius: 8px;
-  font-size: var(--fs-xs);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 420px);
   pointer-events: none;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.canvas-status > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--panel-border);
+  box-shadow: var(--shadow-sm);
+}
+.canvas-tips {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-right: 3px !important;
+}
+.canvas-count {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.canvas-count b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.canvas-tips-close {
+  pointer-events: auto;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--faint);
+  font-size: var(--fs-sm);
+  line-height: 1;
+  cursor: pointer;
+}
+.canvas-tips-close:hover {
+  background: var(--ctl-bg);
+  color: var(--ink);
+}
+@media (max-width: 900px) {
+  .canvas-tips {
+    display: none !important;
+  }
 }
 
 .focusbar {

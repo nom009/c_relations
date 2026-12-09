@@ -10,6 +10,7 @@ export const LS_ACTIVE_VIEW = "epc-app-active-view";
 export const LS_TABLE_COLUMNS = "epc-app-table-columns";
 export const LS_DEFAULT_VIEW = "epc-app-default-view"; // 起動時に自動適用する保存ビューID（実用化の入口）
 export const LS_GRAPH_LAYOUT = "epc-app-graph-layout"; // グラフの配置モード（auto/saved）
+export const LS_GRAPH_TIPS_HIDDEN = "epc-app-graph-tips-hidden"; // グラフ下部の操作ヒントを閉じたか（'1'）
 
 // localStorage は無効化/容量超過で例外を投げうる。UI設定の記憶は失敗しても無視してよい。
 export function readPref(key: string): string | null {
