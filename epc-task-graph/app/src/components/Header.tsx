@@ -258,6 +258,12 @@ export function Header({
       : saveStatus === "error"
         ? "保存できませんでした"
         : "保存中…";
+  // 保存バッジのツールチップ: 状態に加えて「どこに・いつ保存されるか」を一文で添える。
+  const saveHint = API_MODE
+    ? "変更は自動でサーバーに保存され、同じプロジェクトのメンバーと共有されます。"
+    : DEMO_MODE
+      ? "変更は自動でこのブラウザにだけ保存されます（他の人とは共有されません）。残すときは「データ」から書き出してください。"
+      : "変更は自動でこのブラウザに保存されます。別の端末で使うときは「データ」から書き出してください。";
   const readOnly = useApp(selectReadOnly);
   const account = useApp((s) => s.account);
   // Undo/Redo 可否は zundo の temporal ストアから購読（§2.3）。
@@ -544,8 +550,8 @@ export function Header({
       ) : null}
       <button
         className="icon-button header-search"
-        aria-label="タスクを検索"
-        title="タスクを検索"
+        aria-label="タスクを検索・操作"
+        title={`タスクを検索・操作（${modKey("K")}）`}
         onClick={() =>
           window.dispatchEvent(
             new KeyboardEvent("keydown", { key: "k", metaKey: true }),
@@ -639,7 +645,7 @@ export function Header({
       <span
         className={"savebadge " + saveStatus}
         data-testid="savebadge"
-        title={saveLabel}
+        title={saveLabel + "\n" + saveHint}
       >
         <span className="savebadge-dot" aria-hidden="true" />
         <span className="savebadge-text">{saveLabel}</span>

@@ -17,7 +17,8 @@ export type IconName =
   | "download"
   | "folder"
   | "spark"
-  | "help";
+  | "help"
+  | "trash";
 const paths: Record<IconName, string> = {
   overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   graph: "M3 9h5v6H3z M16 2h5v6h-5z M16 16h5v6h-5z M8 12h4V5h4 M12 12v7h4",
@@ -37,6 +38,7 @@ const paths: Record<IconName, string> = {
   folder: "M3 6h7l2 3h9v11H3z",
   spark: "M12 3l3 6 6 3-6 3-3 6-3-6-6-3 6-3z",
   help: "M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3 M12 17v.2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
+  trash: "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6",
 };
 export function Icon({
   name,

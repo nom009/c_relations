@@ -463,28 +463,30 @@ export function RightPanel() {
               key={`${task.id}-${task.durationDays}`}
               task={task}
             />
-            <label className="form-field">
-              担当部署
-              <DraftField
-                value={task.assignee}
-                onCommit={(v) => upd({ assignee: v })}
-                placeholder="担当を設定"
-                list="inspector-assignees"
-              />
-              <datalist id="inspector-assignees">
-                {assigneeOptions.map((a) => (
-                  <option key={a} value={a} />
-                ))}
-              </datalist>
-            </label>
-            <label className="form-field">
-              WBSコード
-              <DraftField
-                value={task.wbsCode}
-                onCommit={(v) => upd({ wbsCode: v.trim() })}
-                placeholder="例：1.1"
-              />
-            </label>
+            <div className="form-grid">
+              <label className="form-field">
+                担当部署
+                <DraftField
+                  value={task.assignee}
+                  onCommit={(v) => upd({ assignee: v })}
+                  placeholder="担当を設定"
+                  list="inspector-assignees"
+                />
+                <datalist id="inspector-assignees">
+                  {assigneeOptions.map((a) => (
+                    <option key={a} value={a} />
+                  ))}
+                </datalist>
+              </label>
+              <label className="form-field">
+                WBSコード
+                <DraftField
+                  value={task.wbsCode}
+                  onCommit={(v) => upd({ wbsCode: v.trim() })}
+                  placeholder="例：1.1"
+                />
+              </label>
+            </div>
             <label className="form-checkbox">
               <input
                 type="checkbox"
@@ -689,9 +691,9 @@ export function RightPanel() {
               <summary>計算の詳細</summary>
               <dl className="schedule-detail">
                 <dt>最遅開始</dt>
-                <dd>{schedule?.lsDate || "—"}</dd>
+                <dd>{shortDate(schedule?.lsDate)}</dd>
                 <dt>最遅終了</dt>
-                <dd>{schedule?.lateFinishDate || "—"}</dd>
+                <dd>{shortDate(schedule?.lateFinishDate)}</dd>
               </dl>
               <p className="inspector-help">
                 稼働曜日・祝日はプロジェクト設定で変更できます。開始・終了は依存関係と所要日数から計算します。着手済みのタスクは残作業を基準日（進捗の締め日）以降に、完了したタスクは実績日に置きます。
@@ -703,9 +705,11 @@ export function RightPanel() {
       <footer className="inspector-footer">
         <span>更新：{task.updatedBy}</span>
         <button
-          className="text-button delete-task"
+          type="button"
+          className="btn danger delete-task"
           onClick={() => setConfirmDelete(true)}
         >
+          <Icon name="trash" size={14} />
           タスクを削除
         </button>
       </footer>

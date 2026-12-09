@@ -7,11 +7,11 @@ import type { ActiveView } from "../domain";
 import { Header } from "./Header";
 import { LeftPanel } from "./LeftPanel";
 import { RightPanel } from "./RightPanel";
-import { SearchPalette } from "./SearchPalette";
+import { SearchPalette, type PaletteCommand } from "./SearchPalette";
 import { Overview } from "./workspace/Overview";
 import { Icon } from "./workspace/Icon";
 import { VIEW_NAV as views } from "./views";
-import { modKey } from "./keyboard";
+import { modKey, modShiftKey } from "./keyboard";
 
 // サーバー版専用ダイアログ。ローカル版ビルドでは定数分岐で除去され、チャンクも生成されない。
 const ConflictDialog = API_MODE
@@ -60,6 +60,117 @@ export function App() {
     }
     setDialog("task");
   };
+  // クイックアクセス（サイドバー）とコマンドパレットで共有する操作。
+  const showMyTasks = () => {
+    useApp.getState().quickMyTasks();
+    navigate("table");
+  };
+  const showCritical = () => {
+    useApp.getState().quickCriticalOnly();
+    navigate("graph");
+  };
+  const showMilestones = () => {
+    const s = useApp.getState();
+    s.clearFilter();
+    s.setFilter({ milestonesOnly: true });
+    s.setDisplayMode("ISOLATE");
+    navigate("gantt");
+  };
+  const commands: PaletteCommand[] = [
+    {
+      id: "overview",
+      label: "プロジェクト概要を開く",
+      icon: "overview",
+      keywords: "overview home ホーム がいよう",
+      run: () => setOverview(true),
+    },
+    ...views.map(
+      (v): PaletteCommand => ({
+        id: "view-" + v.id,
+        label: `${v.label}を開く`,
+        icon: v.icon,
+        keys: v.key,
+        keywords: v.id + " ビュー 表示",
+        run: () => navigate(v.id),
+      }),
+    ),
+    {
+      id: "add-task",
+      label: "タスクを追加",
+      icon: "plus",
+      keys: "N",
+      keywords: "new add create 作成 新規",
+      hidden: readOnly,
+      run: create,
+    },
+    {
+      id: "my-tasks",
+      label: "自分のタスクだけ表示",
+      icon: "folder",
+      keywords: "my mine 担当 自分",
+      run: showMyTasks,
+    },
+    {
+      id: "critical",
+      label: "クリティカルパスだけ表示",
+      icon: "alert",
+      keywords: "critical cp クリティカル 遅延",
+      run: showCritical,
+    },
+    {
+      id: "milestones",
+      label: "マイルストーンだけ表示",
+      icon: "spark",
+      keywords: "milestone ms 節目",
+      run: showMilestones,
+    },
+    {
+      id: "filter-open",
+      label: "絞り込みパネルを開く",
+      icon: "filter",
+      keywords: "filter フィルタ 条件",
+      run: () => {
+        setOverview(false);
+        setFilters(true);
+      },
+    },
+    {
+      id: "filter-clear",
+      label: "絞り込みを解除（すべて表示）",
+      icon: "close",
+      keywords: "clear reset フィルタ 解除 全件",
+      run: () => {
+        const s = useApp.getState();
+        s.clearFilter();
+        s.clearFocus();
+      },
+    },
+    {
+      id: "undo",
+      label: "元に戻す",
+      icon: "arrow",
+      keys: modKey("Z"),
+      keywords: "undo 取り消し",
+      hidden: readOnly,
+      run: () => useApp.getState().undo(),
+    },
+    {
+      id: "redo",
+      label: "やり直す",
+      icon: "arrow",
+      keys: modShiftKey("Z"),
+      keywords: "redo 進む",
+      hidden: readOnly,
+      run: () => useApp.getState().redo(),
+    },
+    {
+      id: "settings",
+      label: "ワークスペース設定を開く",
+      icon: "settings",
+      keywords: "settings 設定 プロジェクト",
+      run: () => setDialog("settings"),
+    },
+  ];
   const addTaskButton = readOnly ? null : (
     <button
       aria-label="タスクを追加"
@@ -138,7 +249,7 @@ export function App() {
           }
         >
           <Icon name="search" />
-          <span>タスクを検索</span>
+          <span>検索・操作</span>
           <kbd>{modKey("K")}</kbd>
         </button>
         <div className="nav-section-label">ワークスペース</div>
@@ -177,32 +288,21 @@ export function App() {
         <div className="nav-section-label">クイックアクセス</div>
         <button
           className="nav-item"
-          onClick={() => {
-            useApp.getState().quickMyTasks();
-            navigate("table");
-          }}
+          onClick={showMyTasks}
         >
           <Icon name="folder" />
           自分のタスク
         </button>
         <button
           className="nav-item"
-          onClick={() => {
-            useApp.getState().quickCriticalOnly();
-            navigate("graph");
-          }}
+          onClick={showCritical}
         >
           <span className="signal red" />
           クリティカルパス
         </button>
         <button
           className="nav-item"
-          onClick={() => {
-            useApp.getState().clearFilter();
-            useApp.getState().setFilter({ milestonesOnly: true });
-            useApp.getState().setDisplayMode("ISOLATE");
-            navigate("gantt");
-          }}
+          onClick={showMilestones}
         >
           <Icon name="spark" />
           マイルストーン
@@ -335,7 +435,7 @@ export function App() {
           </div>
         ))}
       </div>
-      <SearchPalette onPick={() => navigate("graph")} />
+      <SearchPalette onPick={() => navigate("graph")} commands={commands} />
       {dialog === "task" && (
         <TaskDialog
           onClose={() => setDialog(null)}

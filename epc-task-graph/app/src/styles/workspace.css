@@ -1911,9 +1911,9 @@ button svg {
 }
 .critical-label {
   font-size: var(--fs-sm);
-  color: #ad525e;
-  background: #fff0f1;
-  border: 1px solid #f5e0e2;
+  color: var(--danger-text);
+  background: var(--danger-weak);
+  border: 1px solid var(--danger-border);
   border-radius: 5px;
   padding: 4px 6px;
   margin-left: auto;
@@ -2217,8 +2217,51 @@ button svg {
   font-size: var(--fs-sm);
   color: var(--muted);
 }
-.delete-task {
-  color: #9d5a61;
+.inspector-footer .delete-task {
+  min-height: 30px;
+  padding: 4px 10px;
+  gap: 5px;
+  font-size: var(--fs-sm);
+  background: transparent;
+}
+/* 詳細パネルは縦に長くなりがちなので一段詰める（ダイアログ等の .form-field は従来どおり） */
+.redesigned-inspector h2 {
+  font-size: var(--fs-xl);
+  line-height: 1.45;
+  margin: 10px 0 0;
+}
+.redesigned-inspector .inspector-tabs {
+  margin: 14px -18px 16px;
+}
+.redesigned-inspector .inspector-tabs button {
+  padding: 10px 4px;
+}
+.redesigned-inspector .form-field {
+  font-size: var(--fs-sm);
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+.redesigned-inspector .form-field input:not([type="range"]),
+.redesigned-inspector .form-field select,
+.redesigned-inspector .form-field textarea {
+  padding: 6px 10px;
+  margin-top: 4px;
+  font-size: var(--fs-md);
+  line-height: 1.5;
+}
+.redesigned-inspector .form-grid {
+  gap: 0 12px;
+}
+.redesigned-inspector .form-checkbox {
+  font-size: var(--fs-sm);
+  margin-bottom: 14px;
+}
+.redesigned-inspector .progress-control {
+  margin-top: 4px;
+}
+.redesigned-inspector .inspector-footer {
+  margin-top: 16px;
+  padding: 12px 18px;
 }
 .drawer-heading {
   font-size: var(--fs-base);
@@ -2647,6 +2690,46 @@ button svg {
 }
 .search-dialog .s-assignee {
   font-size: var(--fs-sm);
+}
+/* コマンドパレット: 「操作」「タスク」の見出しと、操作行（アイコン＋名前＋右端にショートカット） */
+.search-dialog .search-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 25px 6px;
+  background: var(--surface, #fff);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid #f1f5f9;
+}
+.search-dialog .search-item.cmd {
+  padding: 9px 25px;
+}
+.search-dialog .search-item {
+  scroll-margin-top: 32px; /* sticky のグループ見出しに隠れないように */
+}
+.search-item.cmd .s-icon {
+  display: inline-flex;
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+.search-item.cmd.active .s-icon {
+  color: var(--accent);
+}
+.search-item.cmd .s-name {
+  font-weight: 500;
+}
+.search-item .s-keys {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border: 1px solid var(--panel-border);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: 600 var(--fs-2xs) / 1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .app-loading {
   height: 100%;

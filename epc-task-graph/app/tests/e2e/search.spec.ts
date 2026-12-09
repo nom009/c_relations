@@ -39,3 +39,30 @@ test("検索パレット: Cmd/Ctrl+K で開き、Enter でタスクへ移動す�
     .toBe(id);
   await expect(page.getByTestId("search-input")).toHaveCount(0);
 });
+
+test("コマンドパレット: 操作名で探して Enter で実行する", async ({ page }) => {
+  await page.goto("/");
+  await openEditor(page);
+  await page.waitForFunction(() => !!(window as any).__APP);
+
+  await page.locator("body").click();
+  await page.keyboard.press(
+    process.platform === "darwin" ? "Meta+k" : "Control+k",
+  );
+  // 入力が空でも「操作」が並ぶ。
+  await expect(page.getByTestId("search-results")).toContainText("操作");
+
+  await page.getByTestId("search-input").fill("ガント");
+  await expect(page.getByRole("option").first()).toHaveText(
+    /ガントチャートを開く/,
+  );
+  await page.getByTestId("search-input").press("Enter");
+
+  await expect(page.getByTestId("search-input")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as any).__APP.getState().activeView),
+    )
+    .toBe("gantt");
+  await expect(page.getByTestId("gantt-scroll")).toBeVisible();
+});
