@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { dateRange, signedDays, varianceClass, varianceLabel } from '../../src/components/scheduleFormat';
+import { fullDate, shortDate } from '../../src/domain/insights';
 
 describe('scheduleFormat', () => {
   it('差異を符号付きで表示する（負号は U+2212）', () => {
@@ -18,9 +19,18 @@ describe('scheduleFormat', () => {
     expect(varianceClass(null)).toBe('');
   });
 
-  it('日付範囲は欠けた側を — で示す', () => {
-    expect(dateRange('2025-06-02', '2025-06-04')).toBe('2025-06-02 〜 2025-06-04');
-    expect(dateRange('2025-06-02', null)).toBe('2025-06-02 〜 —');
+  it('日付範囲は統一表記（基準年は年を省く）で、欠けた側を — で示す', () => {
+    expect(dateRange('2025-06-02', '2025-06-04', 2025)).toBe('6/2 〜 6/4');
+    expect(dateRange('2025-12-22', '2026-01-09', 2025)).toBe('12/22 〜 2026/1/9');
+    expect(dateRange('2025-06-02', null, 2025)).toBe('6/2 〜 —');
     expect(dateRange(null, undefined)).toBe('—');
+  });
+
+  it('日付表記: 文中は年を必要なときだけ・表は桁揃え', () => {
+    expect(shortDate('2026-04-01', 2026)).toBe('4/1');
+    expect(shortDate('2027-03-31T17:00:00', 2026)).toBe('2027/3/31');
+    expect(shortDate(undefined)).toBe('—');
+    expect(fullDate('2026-04-01')).toBe('2026/04/01');
+    expect(fullDate('')).toBe('—');
   });
 });

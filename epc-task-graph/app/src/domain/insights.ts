@@ -107,8 +107,22 @@ export function deriveInsights(
     dataIssues,
   };
 }
-export function shortDate(iso?: string): string {
+// 日付表記の統一ルール（UI 全体で共通）:
+//   文中・ラベル … shortDate: 基準の年（既定=今年）なら「4/1」、それ以外は「2027/3/31」
+//   表の日付列 … fullDate: 常に「2026/04/01」（桁を揃えて縦に比較しやすく）
+// 入力は ISO（yyyy-mm-dd・時刻つき可）。読めない値はそのまま返す。
+function isoParts(iso: string): [number, number, number] | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+export function shortDate(iso?: string | null, refYear: number = new Date().getFullYear()): string {
   if (!iso) return "—";
-  const parts = iso.split("-");
-  return `${Number(parts[1])}/${Number(parts[2])}`;
+  const p = isoParts(iso);
+  if (!p) return iso;
+  return p[0] === refYear ? `${p[1]}/${p[2]}` : `${p[0]}/${p[1]}/${p[2]}`;
+}
+export function fullDate(iso?: string | null): string {
+  if (!iso) return "—";
+  const p = isoParts(iso);
+  return p ? iso.slice(0, 10).replace(/-/g, "/") : iso;
 }

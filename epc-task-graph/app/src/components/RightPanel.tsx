@@ -568,13 +568,13 @@ export function RightPanel() {
                     ? "開始（実績）"
                     : "開始予定"}
                 </span>
-                <b>{schedule?.esDate || "—"}</b>
+                <b>{shortDate(schedule?.esDate)}</b>
               </div>
               <div data-testid="cpm-ef" data-offset={schedule?.ef}>
                 <span>
                   {schedule?.state === "done" ? "完了（実績）" : "終了予定"}
                 </span>
-                <b>{schedule?.finishDate || "—"}</b>
+                <b>{shortDate(schedule?.finishDate)}</b>
               </div>
             </div>
             {schedule?.state === "started" && (

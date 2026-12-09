@@ -53,7 +53,9 @@ function describeFilter(
     parts.push(w ? `${span}（${shortDate(w.from)}〜${shortDate(w.to)}）` : span);
   }
   if (f.dateRange?.from || f.dateRange?.to)
-    parts.push(`期間: ${f.dateRange.from ?? ""}〜${f.dateRange.to ?? ""}`);
+    parts.push(
+      `期間: ${f.dateRange.from ? shortDate(f.dateRange.from) : ""}〜${f.dateRange.to ? shortDate(f.dateRange.to) : ""}`,
+    );
   if (typeof f.floatMaxDays === "number") parts.push(`余裕${f.floatMaxDays}日以下`);
   if (f.overdueOnly) parts.push("期限超過");
   if (f.slippedOnly) parts.push("ベースライン比遅れ");

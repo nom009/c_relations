@@ -156,7 +156,7 @@ test("テーブル: g/t切替・Tab後続作成・WBS日付集計", async ({ pag
 
   // ---- ③ WBS行の日付集計: WBS行の ES 列が yyyy-mm-dd を表示する ----
   const wbsEs = page.locator(".trow-wbs .tcell-es .wbs-agg").first();
-  await expect(wbsEs).toHaveText(/\d{4}-\d{2}-\d{2}/);
+  await expect(wbsEs).toHaveText(/\d{4}\/\d{2}\/\d{2}/);
 
   // ---- ⑥ Tab後続作成: タスク選択→Tab で tasks/deps が +1、新行の名前編集が開く ----
   const firstTask = page.locator(".trow:not(.trow-wbs)").first();

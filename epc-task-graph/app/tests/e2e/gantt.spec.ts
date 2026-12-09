@@ -30,10 +30,10 @@ test("ガント: Yショートカット→軸/バー描画→CPのみで全バ�
     .toBe("gantt");
   await expect(page.getByTestId("gantt-scroll")).toBeVisible();
 
-  // 日付軸（月目盛り yyyy-mm）が出る
+  // 日付軸（2段の時間目盛り。上段は「2026年」「2026年4月」など年を含む）が出る
   await expect(page.locator(".gantt-tick").first()).toBeVisible();
   await expect(page.locator(".gantt-tick > span").first()).toHaveText(
-    /\d{4}-\d{2}/,
+    /\d{4}年/,
   );
 
   // タスクバー（CPM es/ef 由来）が描画される

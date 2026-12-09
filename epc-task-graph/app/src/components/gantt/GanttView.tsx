@@ -13,6 +13,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   addCalendarDays,
   DISC_COLOR,
+  DISC_LABEL,
   finishVariance,
   todayIso,
   wbsLabel,
@@ -25,9 +26,10 @@ import { useApp } from '../../store/store';
 import { useCpm, useTableRows } from '../../store/hooks';
 import { ROW_HEIGHT } from '../table/cells';
 import { dateRange, varianceLabel } from '../scheduleFormat';
+import { shortDate } from '../../domain/insights';
 
 const LEFT_W = 260; // 名前ペイン幅
-const HEAD_H = 30; // 日付軸ヘッダ高
+const HEAD_H = 40; // 日付軸ヘッダ高（上段 18px＋下段）
 const MS_DAY = 86400000;
 const TODAY_PAD_DAYS = 60; // 今日が表示期間からこの日数以内なら期間を広げて今日線を見せる
 
@@ -62,7 +64,7 @@ const rowBaseline = (r: TableRow): [string | null | undefined, string | null | u
 function barTitle(t: Task, c: CpmTaskResult): string {
   const lines = [
     t.name || '（無題）',
-    t.isMilestone ? `予定 ${c.finishDate}` : `予定 ${dateRange(c.esDate, c.finishDate)}`,
+    t.isMilestone ? `予定 ${shortDate(c.finishDate)}` : `予定 ${dateRange(c.esDate, c.finishDate)}`,
   ];
   if (t.actualStart || t.actualFinish) lines.push(`実績 ${dateRange(t.actualStart, t.actualFinish)}`);
   if (t.baselineStart || t.baselineFinish) lines.push(`ベースライン ${dateRange(t.baselineStart, t.baselineFinish)}`);
@@ -71,21 +73,57 @@ function barTitle(t: Task, c: CpmTaskResult): string {
   return lines.join('\n');
 }
 
-// 月初の目盛り（yyyy-mm ラベル）を [fromOff, toOff] の範囲で列挙（表示中の期間に合わせる）。
-function monthTicks(dataDate: string, fromOff: number, toOff: number): { off: number; label: string }[] {
-  const ticks: { off: number; label: string }[] = [];
-  const start = new Date(dataDate + 'T00:00:00Z');
-  if (Number.isNaN(start.getTime()) || !Number.isFinite(fromOff)) return ticks;
-  start.setUTCDate(start.getUTCDate() + fromOff);
-  const d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+type Tick = { off: number; label: string; lead?: boolean; weekend?: boolean };
+
+// 2段の時間目盛り（上段=大区切り・下段=小区切り）。日幅に応じて粒度を切り替える:
+//   日幅 < 2.5 … 年 / 月　　2.5〜16 … 年月 / 週（月曜の日付）　　16 以上 … 年月 / 日
+// 表示開始が区切りの途中でも何年何月か分かるよう、左端に先頭ラベル（lead）を置く（次の区切りと重ならない時だけ）。
+function timeScale(
+  dataDate: string,
+  fromOff: number,
+  toOff: number,
+  dayWidth: number,
+): { major: Tick[]; minor: Tick[] } {
+  const major: Tick[] = [];
+  const minor: Tick[] = [];
+  const base = Date.parse(dataDate + 'T00:00:00Z');
+  if (Number.isNaN(base) || !Number.isFinite(fromOff) || !Number.isFinite(toOff)) return { major, minor };
+  const at = (off: number) => new Date(base + off * MS_DAY);
+  const offOf = (d: Date) => Math.round((d.getTime() - base) / MS_DAY);
+  const mode = dayWidth >= 16 ? 'day' : dayWidth >= 2.5 ? 'week' : 'month';
+  const start = at(fromOff);
+  const ym = (d: Date) => `${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月`;
+
+  const m = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
   for (let i = 0; i < 2400; i++) {
-    const iso = d.toISOString().slice(0, 10);
-    const off = dayOffset(iso, dataDate);
+    const off = offOf(m);
     if (off > toOff) break;
-    if (off >= fromOff) ticks.push({ off, label: iso.slice(0, 7) });
-    d.setUTCMonth(d.getUTCMonth() + 1);
+    if (off >= fromOff) {
+      if (mode === 'month') {
+        minor.push({ off, label: `${m.getUTCMonth() + 1}月` });
+        if (m.getUTCMonth() === 0) major.push({ off, label: `${m.getUTCFullYear()}年` });
+      } else {
+        major.push({ off, label: ym(m) });
+      }
+    }
+    m.setUTCMonth(m.getUTCMonth() + 1);
   }
-  return ticks;
+  if (mode === 'week') {
+    // 最初の月曜から7日刻み（getUTCDay: 0=日 1=月）
+    for (let off = fromOff + ((8 - start.getUTCDay()) % 7); off <= toOff && minor.length < 3000; off += 7) {
+      minor.push({ off, label: String(at(off).getUTCDate()) });
+    }
+  } else if (mode === 'day') {
+    for (let off = Math.ceil(fromOff); off <= toOff && minor.length < 5000; off++) {
+      const d = at(off);
+      minor.push({ off, label: String(d.getUTCDate()), weekend: d.getUTCDay() === 0 || d.getUTCDay() === 6 });
+    }
+  }
+  const leadLabel = mode === 'month' ? `${start.getUTCFullYear()}年` : ym(start);
+  if (!major.length || (major[0].off - fromOff) * dayWidth >= 80) {
+    major.unshift({ off: fromOff, label: leadLabel, lead: true });
+  }
+  return { major, minor };
 }
 
 export function GanttView({ active }: { active: boolean }) {
@@ -140,9 +178,9 @@ export function GanttView({ active }: { active: boolean }) {
   const autoDayW = Math.min(28, Math.max(2, (paneW - 24) / spanDays));
   const dayWidth = manualDayWidth ?? autoDayW;
   const timelineW = Math.max(200, spanDays * dayWidth);
-  const ticks = useMemo(
-    () => monthTicks(dataDate, originOff, originOff + spanDays),
-    [dataDate, originOff, spanDays],
+  const scale = useMemo(
+    () => timeScale(dataDate, originOff, originOff + spanDays, dayWidth),
+    [dataDate, originOff, spanDays, dayWidth],
   );
   // 今日線は基準日と別の日で、表示期間内の時だけ出す。
   const inView = (off: number) => Number.isFinite(off) && off >= originOff && off <= originOff + spanDays;
@@ -239,6 +277,36 @@ export function GanttView({ active }: { active: boolean }) {
       <div className="gantt-toolbar">
         <span className="stat">
           ガント：<b>{rows.length}</b> 行 · 表示期間 <b>{Math.round(spanDays)}</b> 日
+        </span>
+        <span className="gantt-legend" aria-label="凡例">
+          {(['E', 'P', 'C'] as const).map((d) => (
+            <span key={d} className="lg">
+              <i className="sw" style={{ background: DISC_COLOR[d] }} />
+              {DISC_LABEL[d]}
+            </span>
+          ))}
+          <span className="lg">
+            <i className="sw crit" />
+            クリティカル
+          </span>
+          <span className="lg">
+            <i className="sw done" />
+            完了
+          </span>
+          <span className="lg">
+            <i className="sw ms" />
+            マイルストーン
+          </span>
+          <span className="lg">
+            <i className="sw sum" />
+            WBS集計
+          </span>
+          {showBaseline ? (
+            <span className="lg">
+              <i className="sw base" />
+              ベースライン
+            </span>
+          ) : null}
         </span>
         <span className="spacer" />
         <button
@@ -354,18 +422,32 @@ export function GanttView({ active }: { active: boolean }) {
           aria-label="ガントチャート（時間軸）"
         >
           <div className="gantt-axis" style={{ width: timelineW, height: HEAD_H }}>
-            {ticks.map((t) => (
-              <div key={t.off} className="gantt-tick" style={{ left: (t.off - originOff) * dayWidth }}>
+            {scale.major.map((t) => (
+              <div
+                key={'j' + t.off}
+                className={'gantt-tick' + (t.lead ? ' lead' : '')}
+                style={{ left: (t.off - originOff) * dayWidth }}
+              >
+                <span>{t.label}</span>
+              </div>
+            ))}
+            {scale.minor.map((t) => (
+              <div
+                key={'n' + t.off}
+                className={'gantt-subtick' + (t.weekend ? ' we' : '')}
+                style={{ left: (t.off - originOff) * dayWidth }}
+              >
                 <span>{t.label}</span>
               </div>
             ))}
             {/* 基準日ライン（project.dataDate = オフセット0）。表示範囲内の時だけ見える */}
-            <div className="gantt-today" style={{ left: (0 - originOff) * dayWidth }} title={'基準日（進捗の締め日） ' + dataDate} />
+            <div className="gantt-today" style={{ left: (0 - originOff) * dayWidth }} title={'基準日（進捗の締め日） ' + shortDate(dataDate)} />
+            {/* 旗は基準日と今日で線の左右に振り分けて重ならないようにする */}
             {showData ? (
               <span
-                className="gantt-flag data"
+                className={'gantt-flag data' + (showToday && todayOff > 0 ? ' left' : '')}
                 style={{ left: (0 - originOff) * dayWidth }}
-                title={'基準日（進捗の締め日） ' + dataDate}
+                title={'基準日（進捗の締め日） ' + shortDate(dataDate)}
               >
                 {todayOff === 0 ? '基準日＝今日' : '基準日'}
               </span>
@@ -373,7 +455,11 @@ export function GanttView({ active }: { active: boolean }) {
             {showToday ? (
               <>
                 <div className="gantt-now-axis" style={{ left: (todayOff - originOff) * dayWidth }} />
-                <span className="gantt-flag now" style={{ left: (todayOff - originOff) * dayWidth }} title={'今日 ' + today}>
+                <span
+                  className={'gantt-flag now' + (showData && todayOff < 0 ? ' left' : '')}
+                  style={{ left: (todayOff - originOff) * dayWidth }}
+                  title={'今日 ' + shortDate(today)}
+                >
                   今日
                 </span>
               </>
@@ -381,10 +467,15 @@ export function GanttView({ active }: { active: boolean }) {
           </div>
 
           <div className="gantt-body" style={{ height: totalSize, width: timelineW }}>
-            {/* 月グリッド線 */}
-            {ticks.map((t) => (
-              <div key={t.off} className="gantt-grid" style={{ left: (t.off - originOff) * dayWidth }} />
+            {/* グリッド線（小区切りは薄く・大区切りは濃く） */}
+            {scale.minor.map((t) => (
+              <div key={'n' + t.off} className="gantt-grid minor" style={{ left: (t.off - originOff) * dayWidth }} />
             ))}
+            {scale.major.map((t) =>
+              t.lead ? null : (
+                <div key={'j' + t.off} className="gantt-grid" style={{ left: (t.off - originOff) * dayWidth }} />
+              ),
+            )}
             {/* 基準日／今日の縦線（本体側・クリック透過） */}
             {showData ? <div className="gantt-vline data" style={{ left: (0 - originOff) * dayWidth }} /> : null}
             {showToday ? <div className="gantt-vline now" style={{ left: (todayOff - originOff) * dayWidth }} /> : null}
@@ -495,7 +586,7 @@ function GanttBar({
       <div
         className="gantt-baseline ms"
         style={{ left: (base[0] - originOff) * dayWidth }}
-        title={'ベースライン ' + bStart}
+        title={'ベースライン ' + shortDate(bStart)}
       />
     ) : (
       <div
@@ -536,16 +627,14 @@ function GanttBar({
   const w = drag
     ? Math.max(3, (ef - es + (drag.cur - baseDur)) * dayWidth) // プレビューは暦日近似で伸縮
     : Math.max(3, (ef - es) * dayWidth);
-  const color = critical
-    ? '#ef4444'
-    : task
-      ? DISC_COLOR[task.discipline] || DISC_COLOR.OTHER
-      : '#64748b'; // WBSサマリは締まったスレート
+  // WBSサマリは CSS の中立色（括弧形）。タスクは工種色・クリティカルは赤。
+  const color = isWbs ? undefined : critical ? 'var(--crit)' : DISC_COLOR[task?.discipline ?? 'OTHER'] || DISC_COLOR.OTHER;
   const progress = task ? task.progress : 0;
   const title =
     task && cpm
       ? barTitle(task, cpm)
-      : `WBS ${wbsTitle || row.wbsPrefix}: ${row.esMin ?? addCalendarDays(dataDate, es)} 〜 ${row.efMax ?? addCalendarDays(dataDate, ef - 1)}`;
+      : `WBS ${wbsTitle || row.wbsPrefix}: ${dateRange(row.esMin ?? addCalendarDays(dataDate, es), row.efMax ?? addCalendarDays(dataDate, ef - 1))}` +
+        (critical ? '\nクリティカルパスを含む' : '');
 
   return rowEl(
     <div

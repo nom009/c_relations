@@ -18,6 +18,7 @@ import { DISCIPLINES, STATUSES, wbsNameOf } from '../../domain';
 import { useApp } from '../../store/store';
 import { selectTaskIndex } from '../../store/selectors';
 import { signedDays, varianceClass } from '../scheduleFormat';
+import { fullDate, shortDate } from '../../domain/insights';
 import {
   COLUMN_META,
   DiscChip,
@@ -52,7 +53,7 @@ function cpmDate(
   cpm: CpmTaskResult | null,
   key: 'esDate' | 'finishDate' | 'lsDate' | 'lateFinishDate',
 ): string {
-  return cpm ? cpm[key] : '—';
+  return cpm ? fullDate(cpm[key]) : '—';
 }
 
 function EditInput({
@@ -429,9 +430,9 @@ function TableRowViewImpl({
       else if (col === 'progress') content = <ProgressBar v={row.avgProgress || 0} />;
       else if (col === 'critical') content = row.hasCritical ? <span className="cp-mark">▲</span> : null;
       else if (col === 'es')
-        content = <span className="mono wbs-agg">{row.esMin || '—'}</span>;
+        content = <span className="mono wbs-agg">{fullDate(row.esMin)}</span>;
       else if (col === 'ef')
-        content = <span className="mono wbs-agg">{row.efMax || '—'}</span>;
+        content = <span className="mono wbs-agg">{fullDate(row.efMax)}</span>;
       else content = null;
     } else if (task) {
       switch (col) {
@@ -483,7 +484,7 @@ function TableRowViewImpl({
         case 'actualStart':
         case 'actualFinish': {
           const d = task[col];
-          content = d ? <span className="mono">{d}</span> : <span className="muted">—</span>;
+          content = d ? <span className="mono">{fullDate(d)}</span> : <span className="muted">—</span>;
           break;
         }
         case 'variance': {
@@ -493,7 +494,7 @@ function TableRowViewImpl({
             v == null ? null : (
               <span
                 className={('mono ' + varianceClass(v)).trim()}
-                title={`ベースライン終了 ${task.baselineFinish} → 予定終了 ${cpm?.finishDate ?? '—'}`}
+                title={`ベースライン終了 ${shortDate(task.baselineFinish)} → 予定終了 ${shortDate(cpm?.finishDate)}`}
               >
                 {signedDays(v)}
               </span>

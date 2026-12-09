@@ -120,19 +120,50 @@
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--panel-border);
 }
+/* 上段（年／年月）と下段（月／週／日）の境界線 */
+.gantt-axis::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 18px;
+  border-top: 1px solid var(--panel-border);
+}
 .gantt-tick {
   position: absolute;
   top: 0;
+  height: 18px;
+  border-left: 1px solid rgba(0, 0, 0, 0.12);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.gantt-tick.lead {
+  border-left: 0;
+}
+.gantt-tick > span,
+.gantt-subtick > span {
+  padding: 2px 4px;
+  display: inline-block;
+  line-height: 14px;
+}
+.gantt-subtick {
+  position: absolute;
+  top: 18px;
   bottom: 0;
-  border-left: 1px solid rgba(0, 0, 0, 0.08);
+  border-left: 1px solid rgba(0, 0, 0, 0.07);
   font-size: var(--fs-2xs);
   font-weight: 600;
   color: var(--faint);
-  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
-.gantt-tick > span {
-  padding: 2px 3px;
-  display: inline-block;
+.gantt-subtick > span {
+  padding: 3px 3px 0;
+}
+.gantt-subtick.we {
+  color: var(--danger-text);
+  opacity: 0.6;
 }
 .gantt-today {
   position: absolute;
@@ -151,7 +182,10 @@
   top: 0;
   bottom: 0;
   width: 1px;
-  background: rgba(0, 0, 0, 0.04);
+  background: rgba(0, 0, 0, 0.07);
+}
+.gantt-grid.minor {
+  background: rgba(0, 0, 0, 0.03);
 }
 /* 依存矢印レイヤ（バーの下・pointer透過） */
 .gantt-deps {
@@ -243,17 +277,37 @@
   white-space: nowrap;
   z-index: 6;
 }
-/* WBSサマリバー: 締まったスレート・細く上品に（配下タスクとの主従を明確に） */
+/* WBSサマリバー: 中立色の括弧形（両端が下へ伸びる）。クリティカルでも赤くしない＝配下タスクの赤と競合させない */
 .gantt-bar.summary {
-  top: 12px;
+  top: 10px;
   height: 6px;
-  border-radius: 3px;
+  min-width: 10px;
+  border-radius: 1px 1px 0 0;
   opacity: 1;
+  background: var(--muted);
+  background-image: none;
   box-shadow: none;
-  background-image: linear-gradient(rgba(255, 255, 255, 0.25), rgba(0, 0, 0, 0.06));
+}
+.gantt-bar.summary::before,
+.gantt-bar.summary::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  border-top: 5px solid var(--muted);
+}
+.gantt-bar.summary::before {
+  left: 0;
+  border-right: 5px solid transparent;
+}
+.gantt-bar.summary::after {
+  right: 0;
+  border-left: 5px solid transparent;
 }
 .gantt-bar.crit {
-  box-shadow: 0 0 0 1px #b91c1c;
+  box-shadow: 0 0 0 1px var(--danger-text);
+}
+.gantt-bar.summary.crit {
+  box-shadow: none;
 }
 .gantt-prog {
   display: block;
@@ -347,6 +401,80 @@
 }
 .gantt-flag.now {
   background: var(--accent);
+}
+/* 線の左側に出す旗（基準日と今日が近いときに重ならないよう左右へ振り分け） */
+.gantt-flag.left {
+  margin-left: -3px;
+  transform: translateX(-100%);
+}
+/* 凡例（ツールバー内）。狭い幅では省略 */
+.gantt-legend {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-left: 8px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.gantt-legend .lg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.gantt-legend .sw {
+  display: inline-block;
+  width: 14px;
+  height: 8px;
+  border-radius: 4px;
+}
+.gantt-legend .sw.crit {
+  background: var(--crit);
+  box-shadow: 0 0 0 1px var(--danger-text);
+}
+.gantt-legend .sw.done {
+  background: var(--disc-E);
+  opacity: 0.5;
+  filter: saturate(0.55);
+}
+.gantt-legend .sw.ms {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  border: 2px solid #d97706;
+  background: #fff;
+  transform: rotate(45deg);
+}
+.gantt-legend .sw.sum {
+  position: relative;
+  height: 4px;
+  border-radius: 0;
+  background: var(--muted);
+}
+.gantt-legend .sw.sum::before,
+.gantt-legend .sw.sum::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  border-top: 3px solid var(--muted);
+}
+.gantt-legend .sw.sum::before {
+  left: 0;
+  border-right: 3px solid transparent;
+}
+.gantt-legend .sw.sum::after {
+  right: 0;
+  border-left: 3px solid transparent;
+}
+.gantt-legend .sw.base {
+  height: 4px;
+  border-radius: 2px;
+  background: #94a3b8;
+}
+@media (max-width: 1100px) {
+  .gantt-legend {
+    display: none;
+  }
 }
 .gantt-vline {
   position: absolute;
