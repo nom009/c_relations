@@ -148,7 +148,7 @@ export function App() {
     {
       id: "undo",
       label: "元に戻す",
-      icon: "arrow",
+      icon: "undo",
       keys: modKey("Z"),
       keywords: "undo 取り消し",
       hidden: readOnly,
@@ -157,7 +157,7 @@ export function App() {
     {
       id: "redo",
       label: "やり直す",
-      icon: "arrow",
+      icon: "redo",
       keys: modShiftKey("Z"),
       keywords: "redo 進む",
       hidden: readOnly,
