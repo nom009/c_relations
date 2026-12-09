@@ -47,7 +47,6 @@ export function App() {
     conflict = useApp((s) => s.conflict);
   const activeView = useApp((s) => s.activeView),
     selection = useApp((s) => s.selection.taskId),
-    tasks = useApp((s) => s.tasks),
     project = useApp((s) => s.project),
     toast = useApp((s) => s.toast);
   const navigate = (v: ActiveView) => {
@@ -61,6 +60,17 @@ export function App() {
     }
     setDialog("task");
   };
+  const addTaskButton = readOnly ? null : (
+    <button
+      aria-label="タスクを追加"
+      title="タスクを追加（N）"
+      className="btn primary"
+      onClick={create}
+    >
+      <Icon name="plus" />
+      <span className="btn-label">タスクを追加</span>
+    </button>
+  );
   useEffect(() => {
     void loadViewShell();
   }, []);
@@ -238,52 +248,28 @@ export function App() {
           onSettings={() => setDialog("settings")}
           onMembers={() => setDialog("members")}
         />
-        <div className="workspace-heading">
-          <div>
-            <div className="workspace-breadcrumb">
-              ワークスペース
-              <Icon name="chevron" size={12} />
-              <span>{project.name}</span>
-              {project.description.includes("サンプル") && (
-                <span className="sample-badge">サンプル</span>
-              )}
+        {overview ? (
+          <div className="workspace-heading">
+            <div>
+              <div className="workspace-breadcrumb">
+                ワークスペース
+                <Icon name="chevron" size={12} />
+                <span>{project.name}</span>
+                {project.description.includes("サンプル") && (
+                  <span className="sample-badge">サンプル</span>
+                )}
+              </div>
+              <h1>プロジェクト概要</h1>
+              <p>工程の現在地を確認して、次の一手へ。</p>
             </div>
-            <h1>
-              {overview
-                ? "プロジェクト概要"
-                : views.find((v) => v.id === activeView)?.label}
-            </h1>
-            <p>
-              {overview
-                ? "工程の現在地を確認して、次の一手へ。"
-                : `${tasks.length}件のタスク · 変更はすべてのビューに反映されます`}
-            </p>
+            <div className="heading-actions">{addTaskButton}</div>
           </div>
-          <div className="heading-actions">
-            {!overview && (
-              <button
-                aria-label="絞り込み"
-                title="絞り込み"
-                className={"btn " + (filters ? "on" : "")}
-                onClick={() => setFilters(!filters)}
-              >
-                <Icon name="filter" />
-                絞り込み
-              </button>
-            )}
-            {!readOnly && (
-              <button
-                aria-label="タスクを追加"
-                title="タスクを追加"
-                className="btn primary"
-                onClick={create}
-              >
-                <Icon name="plus" />
-                タスクを追加
-              </button>
-            )}
-          </div>
-        </div>
+        ) : (
+          // 作業ビューは見出し段を出さず縦の余白を作業領域へ回す（ビュー名はタブが示す）。
+          <h1 className="sr-only">
+            {views.find((v) => v.id === activeView)?.label}
+          </h1>
+        )}
         {overview ? (
           <Overview onNavigate={navigate} onCreate={create} />
         ) : (
@@ -304,7 +290,23 @@ export function App() {
               </div>
             )}
             <Suspense fallback={<div className="viewshell" />}>
-              <ViewShell />
+              <ViewShell
+                actions={
+                  <>
+                    <button
+                      aria-label="絞り込み"
+                      title="絞り込み"
+                      aria-pressed={filters}
+                      className={"btn " + (filters ? "on" : "")}
+                      onClick={() => setFilters(!filters)}
+                    >
+                      <Icon name="filter" />
+                      <span className="btn-label">絞り込み</span>
+                    </button>
+                    {addTaskButton}
+                  </>
+                }
+              />
             </Suspense>
             {selection && (
               <div className="inspector">

@@ -5,7 +5,7 @@ import { Icon } from "./workspace/Icon";
 //   ビューポート/スクロール位置/選択が保たれる）。復帰時に fitView は呼ばない。
 // 選択・フィルタ・折り畳みはストア共有状態なので「同期は基本なにもしない」で成立する。
 // ============================================================================
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useApp } from "../store/store";
 import {
@@ -275,9 +275,10 @@ function Tab({
 }
 
 // ツールバー帯の幅がこれ未満なら compact（タブと操作群が重ならないよう操作群を詰める）。
-const COMPACT_BAR_WIDTH = 820;
+// 絞り込み/タスクを追加も同じ帯に載るため、その分を見込んだ幅。
+const COMPACT_BAR_WIDTH = 1040;
 
-export function ViewShell() {
+export function ViewShell({ actions }: { actions?: ReactNode } = {}) {
   const activeView = useApp((s) => s.activeView);
   const critical = useApp((s) => s.cpHighlight);
 
@@ -358,6 +359,7 @@ export function ViewShell() {
             <span className="ct-label">クリティカルパス</span>
           </button>
           <HelpButton />
+          {actions ? <div className="view-primary-actions">{actions}</div> : null}
         </div>
       </div>
       <FilterBanner />

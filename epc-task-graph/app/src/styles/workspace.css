@@ -1640,6 +1640,40 @@ button svg {
 .viewtabs-bar.compact .critical-toggle .ct-label {
   display: none;
 }
+/* 作業ビューの主操作（絞り込み/タスクを追加）: 見出し段を廃止しタブ帯の右端へ集約 */
+.view-primary-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  border-left: 1px solid var(--panel-border);
+}
+.view-primary-actions .btn {
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: var(--fs-md);
+  white-space: nowrap;
+}
+.viewtabs-bar.compact .view-primary-actions .btn-label {
+  display: none;
+}
+.viewtabs-bar.compact .view-primary-actions .btn {
+  padding: 6px 8px;
+  gap: 0;
+}
+@media (max-width: 950px) {
+  .view-primary-actions {
+    gap: 4px;
+    padding-left: 6px;
+  }
+  .view-primary-actions .btn-label {
+    display: none;
+  }
+  .view-primary-actions .btn {
+    padding: 6px 8px;
+    gap: 0;
+  }
+}
 @media (min-width: 951px) {
   .viewtabs-bar.compact .view-toolbar-actions {
     gap: 8px;
