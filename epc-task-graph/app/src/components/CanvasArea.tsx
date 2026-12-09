@@ -83,6 +83,7 @@ function gridPackOverview(vnodes: VisibleNode[]): VisibleNode[] {
 const AUTO_LAYOUT_MAX = 400;
 const MANY_NODES_THRESHOLD = 300;
 const READABLE_ZOOM = 0.6; // LOD (<0.4) より上で文字が読める倍率
+const FIT_MAX_ZOOM = 1; // 少数ノードでも等倍より拡大しない
 const FIT_PAD = 40;
 const TOP_OVERLAY = 56; // ConnectBar 等の上部オーバーレイ分
 function autoNodeSize(n: VisibleNode): { w: number; h: number } {
@@ -97,10 +98,25 @@ interface AutoBounds {
   maxY: number;
 }
 
-// 描画に使う表示ノードと、自動配置の状態（auto=自動配置中 / overLimit=自動を要求したが上限超で保存位置）。
+function boundsOf(nodes: VisibleNode[]): AutoBounds | null {
+  if (nodes.length === 0) return null;
+  const b: AutoBounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  for (const n of nodes) {
+    const s = autoNodeSize(n);
+    b.minX = Math.min(b.minX, n.position.x);
+    b.minY = Math.min(b.minY, n.position.y);
+    b.maxX = Math.max(b.maxX, n.position.x + s.w);
+    b.maxY = Math.max(b.maxY, n.position.y + s.h);
+  }
+  return b;
+}
+
+// 描画に使う表示ノードと、自動配置の状態（auto=自動配置中 / overLimit=自動を要求したが上限超で保存位置 /
+// packed=俯瞰のグリッド整列）。
 interface GraphView {
   nodes: VisibleNode[];
   auto: boolean;
+  packed: boolean;
   gen: number;
   overLimit: boolean;
   bounds: AutoBounds | null;
@@ -343,11 +359,11 @@ export function CanvasArea() {
     const packed = gridPackOverview(vnodes);
     if (packed !== vnodes) {
       autoCache.current = null;
-      return { nodes: packed, auto: false, gen: autoGen.current, overLimit: false, bounds: null };
+      return { nodes: packed, auto: false, packed: true, gen: autoGen.current, overLimit: false, bounds: null };
     }
     if (layoutMode !== 'auto' || vnodes.length < 2) {
       autoCache.current = null;
-      return { nodes: vnodes, auto: false, gen: autoGen.current, overLimit: false, bounds: null };
+      return { nodes: vnodes, auto: false, packed: false, gen: autoGen.current, overLimit: false, bounds: null };
     }
     if (vnodes.length > AUTO_LAYOUT_MAX) {
       autoCache.current = null;
@@ -355,7 +371,7 @@ export function CanvasArea() {
         autoGen.current += 1;
         overCache.current = { key: layoutKey, gen: autoGen.current };
       }
-      return { nodes: vnodes, auto: false, gen: overCache.current.gen, overLimit: true, bounds: null };
+      return { nodes: vnodes, auto: false, packed: false, gen: overCache.current.gen, overLimit: true, bounds: null };
     }
     let cache = autoCache.current;
     if (!cache || cache.key !== layoutKey) {
@@ -389,21 +405,33 @@ export function CanvasArea() {
       const p = mv?.[n.id] ?? pos.get(n.id);
       return p ? { ...n, position: p } : n;
     });
-    return { nodes, auto: true, gen: cache.gen, overLimit: false, bounds: cache.bounds };
+    return { nodes, auto: true, packed: false, gen: cache.gen, overLimit: false, bounds: cache.bounds };
   }, [derived, layoutMode, layoutKey, moved]);
   const displayNodes = view.nodes;
-  const autoView = useRef<{ auto: boolean; overLimit: boolean; gen: number; bounds: AutoBounds | null; count: number }>({
+  const autoView = useRef<{
+    auto: boolean;
+    packed: boolean;
+    overLimit: boolean;
+    gen: number;
+    bounds: AutoBounds | null;
+    nodes: VisibleNode[];
+    count: number;
+  }>({
     auto: false,
+    packed: false,
     overLimit: false,
     gen: 0,
     bounds: null,
+    nodes: [],
     count: 0,
   });
   autoView.current = {
     auto: view.auto,
+    packed: view.packed,
     overLimit: view.overLimit,
     gen: view.gen,
     bounds: view.bounds,
+    nodes: view.nodes,
     count: view.nodes.length,
   };
 
@@ -439,6 +467,33 @@ export function CanvasArea() {
     dm: viewSpec.displayMode,
     fo: viewSpec.focus?.taskId ?? null,
   });
+  // 表示中ノードへフィットする。画面に収めると文字が読めない大きさ（< READABLE_ZOOM）になるときは
+  // 読める倍率に留め、はみ出す向きは左端・上端を、収まる向きは中央を合わせる。拡大は FIT_MAX_ZOOM まで。
+  // 俯瞰のグリッド整列・上限超は全体が見えることを優先して従来どおり fitView する。
+  // 「全体を表示」（F・ツールバー）と整列後は常に fitView（明示的な全体表示）。
+  const fitReadable = useCallback(
+    (duration = 500) => {
+      const v = autoView.current;
+      const el = areaRef.current;
+      const b = v.auto ? v.bounds : v.packed || v.overLimit ? null : boundsOf(v.nodes);
+      const cw = el?.clientWidth ?? 0;
+      const ch = el?.clientHeight ?? 0;
+      if (!el || !b || cw < 200 || ch < 200) {
+        rf.fitView({ duration, padding: 0.22 });
+        return;
+      }
+      const W = Math.max(1, b.maxX - b.minX);
+      const H = Math.max(1, b.maxY - b.minY);
+      const availW = cw - 2 * FIT_PAD;
+      const availH = ch - 2 * FIT_PAD - TOP_OVERLAY;
+      const zoom = Math.min(FIT_MAX_ZOOM, Math.max(READABLE_ZOOM, Math.min(availW / W, availH / H)));
+      const x = FIT_PAD + Math.max(0, (availW - W * zoom) / 2) - b.minX * zoom;
+      const y = FIT_PAD + TOP_OVERLAY + Math.max(0, (availH - H * zoom) / 2) - b.minY * zoom;
+      rf.setViewport({ x, y, zoom }, { duration });
+    },
+    [rf],
+  );
+
   const prevFilterKey = useRef(filterKey);
   useEffect(() => {
     if (prevFilterKey.current === filterKey) return;
@@ -446,49 +501,50 @@ export function CanvasArea() {
     // 自動配置中・上限超（保存位置）は、キー変化時の再フィット（下）に任せる（二重フィット防止）。
     // 0 件での fitView は React Flow が次にノードが出るまで保留し、後の自動配置の表示位置を上書きするため呼ばない。
     if (autoView.current.auto || autoView.current.overLimit || autoView.current.count === 0) return;
-    const id = setTimeout(() => rf.fitView({ duration: 500, padding: 0.22 }), 90);
+    const id = setTimeout(() => {
+      if (useApp.getState().viewSpec.focus) rf.fitView({ duration: 500, padding: 0.22 });
+      else fitReadable();
+    }, 90);
     return () => clearTimeout(id);
-  }, [filterKey, rf]);
+  }, [filterKey, rf, fitReadable]);
 
   // 自動配置の再配置後は結果へフィット（フォーカス中は起点タスクへ）。上限超で保存位置のままでも、
   // キーが変わったら同様にフィットする。他ビュー表示中に再配置された場合は、グラフに戻ったときに行う。
-  // 画面に収めると文字が読めない大きさ（< READABLE_ZOOM）になる自動配置は、左上から読める倍率で表示する。
+  // 初回表示（fittedGen=-1）は即座に合わせ、既定ビューポートからのアニメーションを見せない。
   const autoOn = view.auto;
   const overLimit = view.overLimit;
   const layoutGen = view.gen;
-  const fittedGen = useRef(layoutGen);
-  const fitAuto = useCallback(() => {
-    const el = areaRef.current;
-    const b = autoView.current.bounds;
-    const cw = el?.clientWidth ?? 0;
-    const ch = el?.clientHeight ?? 0;
-    if (!el || !b || cw < 200 || ch < 200) {
-      rf.fitView({ duration: 500, padding: 0.22 });
-      return;
-    }
-    const W = Math.max(1, b.maxX - b.minX);
-    const H = Math.max(1, b.maxY - b.minY);
-    const z = Math.min((cw - 2 * FIT_PAD) / W, (ch - 2 * FIT_PAD - TOP_OVERLAY) / H);
-    if (z >= READABLE_ZOOM) {
-      rf.fitView({ duration: 500, padding: 0.22 });
-      return;
-    }
-    rf.setViewport(
-      { x: FIT_PAD - b.minX * READABLE_ZOOM, y: FIT_PAD + TOP_OVERLAY - b.minY * READABLE_ZOOM, zoom: READABLE_ZOOM },
-      { duration: 500 },
-    );
-  }, [rf]);
+  const fittedGen = useRef(-1);
   useEffect(() => {
     if (!(autoOn || overLimit) || !graphActive || fittedGen.current === layoutGen) return;
-    fittedGen.current = layoutGen;
+    const first = fittedGen.current < 0;
     const id = setTimeout(() => {
+      fittedGen.current = layoutGen;
       const st = useApp.getState();
       if (st.viewSpec.focus) st.runners.centerSelected?.();
-      else if (autoView.current.auto) fitAuto();
-      else rf.fitView({ duration: 500, padding: 0.22 });
+      else fitReadable(first ? 0 : 500);
     }, 90);
     return () => clearTimeout(id);
-  }, [layoutGen, autoOn, overLimit, graphActive, rf, fitAuto]);
+  }, [layoutGen, autoOn, overLimit, graphActive, fitReadable]);
+
+  // 保存位置の初回表示・プロジェクト切替時のフィット（自動配置・上限超は上のフィットが行う）。
+  // ReactFlow の fitView プロップは使わず、読める倍率の規則をここでも適用する。
+  const hasNodes = displayNodes.length > 0;
+  const initFitted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!graphActive || !hasNodes || initFitted.current === projectId) return;
+    if (autoView.current.auto || autoView.current.overLimit) {
+      initFitted.current = projectId;
+      return;
+    }
+    const id = setTimeout(() => {
+      initFitted.current = projectId;
+      const st = useApp.getState();
+      if (st.viewSpec.focus) st.runners.centerSelected?.();
+      else fitReadable(0);
+    }, 90);
+    return () => clearTimeout(id);
+  }, [graphActive, hasNodes, projectId, fitReadable]);
 
   // 配置を「保存」へ戻したときは、保存位置へノードが戻るのでフィットし直す。
   const prevLayoutMode = useRef(layoutMode);
@@ -496,9 +552,9 @@ export function CanvasArea() {
     const was = prevLayoutMode.current;
     prevLayoutMode.current = layoutMode;
     if (was !== 'auto' || layoutMode !== 'saved') return;
-    const id = setTimeout(() => rf.fitView({ duration: 500, padding: 0.22 }), 90);
+    const id = setTimeout(() => fitReadable(), 90);
     return () => clearTimeout(id);
-  }, [layoutMode, rf]);
+  }, [layoutMode, fitReadable]);
 
   // 1,500ノード超の表示は警告（§2.6 第一の防御）
   const warned = useRef(false);
@@ -818,7 +874,6 @@ export function CanvasArea() {
         multiSelectionKeyCode={['Shift']}
         minZoom={0.05}
         maxZoom={2.5}
-        fitView
         proOptions={{ hideAttribution: true }}
         ariaLabelConfig={RF_ARIA_LABELS}
       >

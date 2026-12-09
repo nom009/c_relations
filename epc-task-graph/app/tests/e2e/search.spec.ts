@@ -53,9 +53,9 @@ test("コマンドパレット: 操作名で探して Enter で実行する", as
   await expect(page.getByTestId("search-results")).toContainText("操作");
 
   await page.getByTestId("search-input").fill("ガント");
-  await expect(page.getByRole("option").first()).toHaveText(
-    /ガントチャートを開く/,
-  );
+  await expect(
+    page.getByTestId("search-results").getByRole("option").first(),
+  ).toHaveText(/ガントチャートを開く/);
   await page.getByTestId("search-input").press("Enter");
 
   await expect(page.getByTestId("search-input")).toHaveCount(0);
