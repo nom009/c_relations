@@ -5,7 +5,7 @@
   flex-wrap: wrap;
   gap: 4px 10px;
   margin: 8px 0 2px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 .boundary-label {
@@ -46,7 +46,7 @@
   border-top: 1px solid var(--panel-border);
   margin-top: 14px;
   padding: 12px 2px 8px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--faint);
@@ -77,10 +77,10 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .wbs-tree-row.active {
-  background: #dbeafe;
+  background: var(--accent-soft);
 }
 .wbs-tree-tog {
   width: 16px;
@@ -104,7 +104,7 @@
   text-overflow: ellipsis;
 }
 .wbs-tree-label:hover {
-  color: #1e40af;
+  color: var(--accent-text);
 }
 /* WBS 名称: ラベルを「コード 名称 (件数)」の横並びにし、名称だけ省略する */
 .wbs-tree-label {
@@ -138,7 +138,7 @@
   border: 0;
   background: transparent;
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   padding: 0 2px;
   cursor: pointer;
   white-space: nowrap;
@@ -150,7 +150,7 @@
 /* 絞り込み: 補足・担当チェックリスト・期間指定 */
 .filter-hint {
   margin-top: 3px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--faint);
 }
 .filter-label-row {
@@ -163,7 +163,7 @@
   border: 0;
   background: transparent;
   color: var(--accent-text);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   padding: 0 2px;
   cursor: pointer;
 }
@@ -186,7 +186,7 @@
   align-items: center;
   gap: 6px;
   padding: 2px 8px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink);
   cursor: pointer;
 }
@@ -217,13 +217,13 @@
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 .panel .field .date-range input {
   flex: 1 1 110px;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   padding: 5px 6px;
 }
 
@@ -234,16 +234,16 @@
 .wbs-names-filter {
   display: block;
   width: 100%;
-  border: 1px solid #dce3ed;
+  border: 1px solid var(--border-strong);
   border-radius: 7px;
   padding: 7px 10px;
-  font-size: 13px;
+  font-size: var(--fs-md);
   margin-bottom: 10px;
 }
 .wbs-names-list {
   max-height: min(52dvh, 480px);
   overflow: auto;
-  border: 1px solid #e9edf4;
+  border: 1px solid var(--panel-border);
   border-radius: 8px;
 }
 .wbs-names-row {
@@ -253,13 +253,13 @@
   gap: 8px;
   padding: 4px 8px;
   border-bottom: 1px solid #f1f4f8;
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 .wbs-names-row:last-child {
   border-bottom: 0;
 }
 .wbs-names-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -267,13 +267,13 @@
 .wbs-names-row input {
   width: 100%;
   min-width: 0;
-  border: 1px solid #dce3ed;
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   padding: 5px 8px;
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 .wbs-names-row input:disabled {
-  background: #f3f5f9;
+  background: var(--ctl-bg);
 }
 .wbs-names-unused {
   display: inline-block;
@@ -283,13 +283,13 @@
   background: #fff4e5;
   color: #8a5a14;
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 .wbs-names-del {
   border: 0;
   background: transparent;
   color: #b24b57;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -298,19 +298,19 @@
 }
 .wbs-names-note {
   margin: 10px 0 0;
-  font-size: 12px;
-  color: #627082;
+  font-size: var(--fs-sm);
+  color: var(--muted);
 }
 .wbs-names-empty {
   padding: 10px;
-  font-size: 13px;
-  color: #627082;
+  font-size: var(--fs-md);
+  color: var(--muted);
 }
 
 /* 保存ビュー */
 .sv-input {
   flex: 1;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   padding: 3px 6px;
   border: 1px solid var(--panel-border);
   border-radius: 5px;
@@ -323,12 +323,12 @@
   align-items: center;
   gap: 6px;
   padding: 3px 0;
-  border-bottom: 1px dashed #eef2f7;
+  border-bottom: 1px dashed var(--panel-border);
 }
 .sv-item .sv-star {
   cursor: pointer;
   color: #cbd5e1;
-  font-size: 13px;
+  font-size: var(--fs-md);
   line-height: 1;
   flex: 0 0 auto;
 }
@@ -341,7 +341,7 @@
 .sv-item .name {
   flex: 1;
   cursor: pointer;
-  color: #1e40af;
+  color: var(--accent-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -359,19 +359,19 @@
   height: 26px;
   border: 1px solid var(--panel-border);
   border-radius: 6px;
-  background: #f1f5f9;
+  background: var(--ctl-bg);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   cursor: pointer;
 }
 .wd-btn.on {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: var(--accent);
+  border-color: var(--accent);
   color: #fff;
 }
 .wd-btn.weekend:not(.on) {
-  color: #dc2626;
+  color: var(--danger);
 }
 .wd-btn.weekend.on {
   background: #059669;
@@ -385,7 +385,7 @@
 }
 .depadder-input {
   width: 100%;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   padding: 3px 6px;
   border: 1px solid var(--panel-border);
   border-radius: 5px;
@@ -406,7 +406,7 @@
 }
 .depadder-item {
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   cursor: pointer;
   border-bottom: 1px solid #f1f5f9;
   white-space: nowrap;
@@ -414,7 +414,7 @@
   text-overflow: ellipsis;
 }
 .depadder-item:hover {
-  background: #eff6ff;
+  background: var(--accent-weak);
 }
 .depadder-item .mono {
   color: var(--muted);
@@ -424,7 +424,7 @@
   align-items: center;
   gap: 4px;
   margin-right: 8px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 .legend i {
   width: 10px;
@@ -433,14 +433,14 @@
   display: inline-block;
 }
 .meta-line {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
 /* CSV 取込: メッセージ一覧ダイアログと「現在のプロジェクトを更新」確認ダイアログ */
 .message-list-dialog .message-list-count {
   margin: 0 0 8px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 .message-list-dialog .message-list {
@@ -448,10 +448,10 @@
   overflow: auto;
   margin: 0;
   padding: 8px 12px 8px 28px;
-  border: 1px solid #e1e7f0;
+  border: 1px solid var(--panel-border);
   border-radius: 8px;
-  background: #fafbfe;
-  font-size: 13px;
+  background: var(--surface-2);
+  font-size: var(--fs-md);
   line-height: 1.7;
   user-select: text;
 }
@@ -460,7 +460,7 @@
 }
 .message-list-copied {
   margin-right: auto;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 .csv-merge-summary {
@@ -471,42 +471,42 @@
 }
 .csv-merge-summary > div {
   padding: 8px 10px;
-  border: 1px solid #e1e7f0;
+  border: 1px solid var(--panel-border);
   border-radius: 8px;
   text-align: center;
 }
 .csv-merge-summary dt {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 .csv-merge-summary dd {
   margin: 2px 0 0;
-  font-size: 20px;
+  font-size: var(--fs-2xl);
   font-weight: 600;
 }
 .csv-merge-summary > .is-danger {
-  border-color: #fca5a5;
-  background: #fef2f2;
-  color: #b91c1c;
+  border-color: var(--danger-border);
+  background: var(--danger-weak);
+  color: var(--danger-text);
 }
 .dialog-body p.csv-merge-deps,
 .dialog-body p.csv-merge-note {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: var(--fs-md);
   color: var(--muted);
 }
 .dialog-body .csv-merge-warn {
   margin: 0 0 12px;
   padding: 10px 12px;
-  border: 1px solid #fca5a5;
+  border: 1px solid var(--danger-border);
   border-radius: 8px;
-  background: #fef2f2;
+  background: var(--danger-weak);
   color: #991b1b;
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 .dialog-body .csv-merge-warn p {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 .csv-merge-warn ul {
   max-height: 180px;
@@ -522,9 +522,9 @@
 .mspdi-notes {
   margin: 0 0 16px;
   padding: 8px 12px;
-  border: 1px solid #e1e7f0;
+  border: 1px solid var(--panel-border);
   border-radius: 8px;
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 .mspdi-check > summary,
 .mspdi-notes > summary {
@@ -543,7 +543,7 @@
 }
 .dialog-body .mspdi-check p {
   margin: 6px 0 0;
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 .mspdi-check ul,
 .mspdi-notes ul {
@@ -558,14 +558,14 @@
 .mspdi-disc {
   margin: 0 0 16px;
   padding: 8px 12px 10px;
-  border: 1px solid #e1e7f0;
+  border: 1px solid var(--panel-border);
   border-radius: 8px;
 }
 .mspdi-disc legend {
   padding: 0 4px;
-  font-size: 14px;
+  font-size: var(--fs-base);
   font-weight: 550;
-  color: #59687d;
+  color: var(--muted);
 }
 .mspdi-disc label {
   display: flex;
@@ -573,7 +573,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 3px 0;
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 .mspdi-disc label span {
   min-width: 0;
@@ -589,8 +589,8 @@
   flex: none;
   width: 150px;
   padding: 4px 8px;
-  border: 1px solid #dce3ed;
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: #fff;
-  font-size: 13px;
+  font-size: var(--fs-md);
 }

@@ -21,7 +21,7 @@
   border: 0;
   border-bottom: 1px solid var(--panel-border);
   padding: 14px 16px;
-  font-size: 15px;
+  font-size: var(--fs-lg);
   outline: none;
 }
 .search-results {
@@ -37,7 +37,7 @@
   border-bottom: 1px solid #f1f5f9;
 }
 .search-item.active {
-  background: #eff6ff;
+  background: var(--accent-weak);
 }
 .search-item .disc-dot {
   width: 9px;
@@ -47,7 +47,7 @@
 }
 .search-item .mono {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   min-width: 56px;
 }
 .search-item .s-name {
@@ -59,7 +59,7 @@
 }
 .search-item .s-assignee {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .search-empty {
   padding: 16px;

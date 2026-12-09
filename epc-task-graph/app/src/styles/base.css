@@ -1,34 +1,69 @@
 /* Phase 1 スタイル（Phase 0 モックから移植・§2.11 視覚規約）。 */
 @import '@xyflow/react/dist/style.css';
 
+/* デザイントークンの唯一の定義元（docs/design-principles.md と同期）。生の色/px は増やさず、ここに追加する */
 :root {
   /* ライトテーマ専用: OSがダークでもフォーム部品・スクロールバーを明色で描画する */
   color-scheme: light;
+  /* 工種色（実描画は domain/constants.ts の DISC_COLOR。値を揃える） */
   --disc-E: #2563eb;
   --disc-P: #d97706;
   --disc-C: #059669;
   --disc-OTHER: #6b7280;
+  /* 面 */
   --panel-bg: #ffffff;
   --surface: #ffffff;
-  --bg: #f5f5f7; /* Apple グレー */
-  --panel-border: #e7e7ec; /* ヘアライン */
-  --border-strong: #d8d8de;
-  --ink: #1d1d1f; /* Apple ニアブラック */
-  --muted: #6e6e73; /* Apple セカンダリ */
-  --faint: #6a6a6e; /* 淡いラベル（WCAG AA: 白5.4/灰5.0）。旧#86868bはAA割れのため調整 */
-  --accent: #0071e3; /* Apple ブルー（ソリッド地・白文字は AA OK） */
-  --accent-hover: #0077ed;
-  --accent-text: #0060c9; /* accent色の"文字"用（accent-weak地でもAA 5.25）。文字は必ずこちら */
-  --accent-weak: #e9f1fd;
-  --ctl-bg: #f1f1f4; /* 控えめなコントロール地 */
-  --ctl-hover: #e7e7ec;
-  --radius: 10px;
+  --surface-2: #fafbfe; /* 白に近い区画地（表ヘッダ/パネル内ブロック） */
+  --bg: #f5f7fb;
+  --ctl-bg: #f3f5f9; /* 控えめなコントロール地 */
+  --ctl-hover: #e9edf5;
+  /* 境界 */
+  --panel-border: #e5e9f0; /* ヘアライン */
+  --border-strong: #d5dce8;
+  /* 文字 */
+  --ink: #202839;
+  --muted: #647084; /* 副文字（白4.9 / --bg 4.7 で AA） */
+  --faint: #647084;
+  /* アクセント */
+  --accent: #2857d9; /* ソリッド地・白文字 AA */
+  --accent-hover: #2048b9;
+  --accent-text: #234abb; /* accent色の"文字"用（accent-weak地でもAA 6.6）。文字は必ずこちら */
+  --accent-weak: #eaf0ff;
+  --accent-soft: #dbe4fb; /* 選択行/ホバー等、weakより一段濃い地 */
+  --accent-border: #bccbf2;
+  --focus-ring: #769afb;
+  /* 状態 */
+  --danger: #dc2626;
+  --danger-text: #b91c1c;
+  --danger-weak: #fef2f2;
+  --danger-border: #fca5a5;
+  --crit: #ef4444; /* クリティカルパス強調（線/地）。白文字は載せない */
+  /* 形 */
+  --radius: 12px;
   --radius-sm: 7px;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.04);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.1);
   --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.16);
   --header-bg: rgba(255, 255, 255, 0.8);
-  --header-ink: #1d1d1f;
+  --header-ink: var(--ink);
+  /* 文字組み: Windows 社内PCでも日本語が UD/游/メイリオで描画されるよう明示 */
+  --font-sans:
+    Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'BIZ UDPGothic', 'Yu Gothic UI',
+    'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, 'Noto Sans JP', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* 文字サイズの段（これ以外の px は使わない） */
+  --fs-2xs: 10px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-base: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 18px;
+  --fs-2xl: 20px;
+  --fs-3xl: 24px;
+  --fs-4xl: 28px;
+  --fs-5xl: 32px;
+  --fs-6xl: 36px;
 }
 * {
   box-sizing: border-box;
@@ -40,14 +75,12 @@ body,
   margin: 0;
 }
 body {
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  font-family: var(--font-sans);
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--fs-lg);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  letter-spacing: -0.006em;
 }
 .app {
   display: flex;
@@ -89,7 +122,7 @@ body {
 }
 .header .brand-name {
   font-weight: 700;
-  font-size: 14.5px;
+  font-size: var(--fs-base);
   letter-spacing: -0.02em;
   color: var(--ink);
   background: linear-gradient(90deg, var(--accent), #7c3aed);
@@ -104,7 +137,7 @@ body {
   background: transparent;
   color: var(--muted);
   padding: 5px 16px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   border-bottom: 1px solid var(--panel-border);
 }
 .breadcrumb .crumb {
@@ -126,7 +159,7 @@ input {
   border-radius: var(--radius-sm);
   padding: 5px 12px;
   font-weight: 500;
-  font-size: 12.5px;
+  font-size: var(--fs-md);
   cursor: pointer;
   transition:
     background 0.15s ease,
@@ -157,7 +190,7 @@ input {
   box-shadow: inset 0 0 0 1px rgba(0, 113, 227, 0.18);
 }
 .savebadge {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   padding: 3px 8px;
   border-radius: 10px;
   font-weight: 600;
@@ -191,7 +224,7 @@ input {
 }
 .panel h3 {
   margin: 18px 0 8px;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   color: var(--faint);
   letter-spacing: 0.07em;
@@ -223,7 +256,7 @@ input {
 }
 .field label {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 .field input,
 .field select,
@@ -244,7 +277,7 @@ input {
   cursor: pointer;
   background: #fff;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   transition:
     background 0.15s ease,
     border-color 0.15s ease,
@@ -261,7 +294,7 @@ input {
   font-weight: 500;
 }
 .stat {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 .stat b {
@@ -282,7 +315,7 @@ input {
   color: #e2e8f0;
   padding: 4px 10px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   pointer-events: none;
 }
 
@@ -303,7 +336,7 @@ input {
   /* left:50% だと縮小幅がコンテナの半分に制限され、ラベルが縦に折り返すため */
   width: max-content;
   max-width: calc(100% - 16px);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 .focusbar > span:first-child {
   min-width: 0;
@@ -320,7 +353,7 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   white-space: nowrap;
 }
 .focusbar .focus-step .btn {
@@ -355,7 +388,7 @@ input {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 17px;
+  font-size: var(--fs-xl);
   letter-spacing: -0.02em;
 }
 .onboard-brand .brand-mark line {
@@ -370,7 +403,7 @@ input {
 }
 .onboard-lead {
   margin: 14px 0 18px;
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   line-height: 1.65;
   color: var(--muted);
 }
@@ -378,7 +411,7 @@ input {
   color: var(--ink);
 }
 .onboard-label {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--faint);
   text-transform: uppercase;
@@ -394,7 +427,7 @@ input {
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   padding: 8px 11px;
-  font-size: 14px;
+  font-size: var(--fs-base);
 }
 .onboard-input:focus {
   outline: none;
@@ -412,7 +445,7 @@ input {
   padding: 14px;
   background: var(--bg);
   border-radius: 12px;
-  font-size: 12.5px;
+  font-size: var(--fs-md);
   color: var(--ink);
 }
 .onboard-badge {
@@ -421,7 +454,7 @@ input {
   text-align: center;
   margin-right: 8px;
   padding: 1px 8px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--accent-text);
   background: var(--accent-weak);
@@ -433,7 +466,7 @@ input {
   background: transparent;
   border: none;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--fs-md);
   cursor: pointer;
 }
 .onboard-skip:hover {
