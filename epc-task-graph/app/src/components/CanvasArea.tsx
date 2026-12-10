@@ -87,6 +87,13 @@ const FIT_MAX_ZOOM = 1; // 少数ノードでも等倍より拡大しない
 const FIT_PAD = 40;
 const TOP_OVERLAY = 56; // ConnectBar 等の上部オーバーレイ分
 const CANVAS_TIPS = '空白をダブルクリックで作成 · ハンドルをドラッグで接続 · キー操作は「？ 使い方」';
+const KEEP_PAD = 24; // 隠れた選択タスクを戻すときの縁からの余白
+// [start, start+size] が [min, max] からはみ出していれば、余白 pad を付けて収める移動量（収まらなければ始端を合わせる）。
+function shiftInto(start: number, size: number, min: number, max: number, pad: number): number {
+  if (start >= min && start + size <= max) return 0;
+  if (size > max - min - 2 * pad || start < min) return min + pad - start;
+  return max - pad - (start + size);
+}
 function autoNodeSize(n: VisibleNode): { w: number; h: number } {
   if (n.kind === 'aggregate') return { w: 172, h: 120 };
   return n.task.isMilestone ? { w: 160, h: 40 } : { w: 186, h: 72 };
@@ -557,6 +564,53 @@ export function CanvasArea() {
     return () => clearTimeout(id);
   }, [layoutMode, fitReadable]);
 
+  // 描画域のうち実際に見えている大きさ。狭い画面では詳細パネルがキャンバス右側に重なるため、その分を除く。
+  const visibleArea = useCallback(() => {
+    const el = areaRef.current;
+    if (!el) return null;
+    const a = el.getBoundingClientRect();
+    let width = a.width;
+    const insp = document.querySelector('.inspector');
+    if (insp) {
+      const r = insp.getBoundingClientRect();
+      if (r.width > 0 && r.left > a.left && r.left < a.right - 1 && r.right >= a.right - 1) width = r.left - a.left;
+    }
+    return { width, height: a.height };
+  }, []);
+
+  // 選択タスクが詳細パネルや描画域の端で切れていたら、倍率を保ったまま見えるところまで最小限パンする。
+  const ensureVisible = useCallback(
+    (id: string) => {
+      const v = visibleArea();
+      const rn = rf.getNode(id);
+      if (!v || !rn || v.width < 120 || v.height < 120) return;
+      const { x, y, zoom } = rf.getViewport();
+      const dx = shiftInto(rn.position.x * zoom + x, (rn.measured?.width ?? 186) * zoom, 0, v.width, KEEP_PAD);
+      const dy = shiftInto(rn.position.y * zoom + y, (rn.measured?.height ?? 80) * zoom, 0, v.height, KEEP_PAD);
+      if (dx || dy) rf.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: 200 });
+    },
+    [rf, visibleArea],
+  );
+
+  // 詳細パネルや絞り込みを開いて描画域が狭まると、React Flow は左上を固定したまま切り詰めるため、
+  // 端付近の選択タスクが隠れる。狭まったときに選択タスクを見える位置へ戻す。
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let prevW = el.clientWidth;
+    let prevH = el.clientHeight;
+    const ro = new ResizeObserver(() => {
+      const shrank = el.clientWidth < prevW || el.clientHeight < prevH;
+      prevW = el.clientWidth;
+      prevH = el.clientHeight;
+      const s = useApp.getState();
+      const id = s.selection.taskId ?? s.selection.aggId;
+      if (shrank && id && s.activeView === 'graph') ensureVisible(id);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ensureVisible]);
+
   // 1,500ノード超の表示は警告（§2.6 第一の防御）
   const warned = useRef(false);
   useEffect(() => {
@@ -661,9 +715,14 @@ export function CanvasArea() {
     else useApp.getState().setEditing(node.id);
   }, []);
   // つなぐモード中のノードクリック＝接続/切断（通常の選択より優先）。
-  const onNodeClick = useCallback((_e: unknown, node: Node) => {
-    if (useApp.getState().connectMode) useApp.getState().connectClick(node.id);
-  }, []);
+  const onNodeClick = useCallback(
+    (_e: unknown, node: Node) => {
+      if (useApp.getState().connectMode) useApp.getState().connectClick(node.id);
+      // 選択で開いた詳細パネルに隠れないよう、描画後に見える位置へ寄せる。
+      setTimeout(() => ensureVisible(node.id), 80);
+    },
+    [ensureVisible],
+  );
   const onPaneDbl = useCallback(
     (e: React.MouseEvent) => {
       const target = e.target as HTMLElement;
@@ -694,7 +753,15 @@ export function CanvasArea() {
       if (!pos) return;
       const w = rn?.measured?.width ?? 186;
       const h = rn?.measured?.height ?? 80;
-      rf.setCenter(pos.x + w / 2, pos.y + h / 2, { zoom: Math.max(0.85, rf.getZoom()), duration: 400 });
+      const zoom = Math.max(0.85, rf.getZoom());
+      // 詳細パネルが重なる狭い画面では、見えている範囲の中央へ寄せる。
+      const v = visibleArea();
+      const full = areaRef.current?.clientWidth ?? 0;
+      if (v && v.width >= 120 && v.width < full - 1) {
+        const x = v.width / 2 - (pos.x + w / 2) * zoom;
+        const y = v.height / 2 - (pos.y + h / 2) * zoom;
+        rf.setViewport({ x, y, zoom }, { duration: 400 });
+      } else rf.setCenter(pos.x + w / 2, pos.y + h / 2, { zoom, duration: 400 });
     });
     s.setRunner('layoutVisible', () => {
       const der = lastDerived.current;
@@ -719,7 +786,7 @@ export function CanvasArea() {
       setTimeout(() => rf.fitView({ duration: 400, padding: 0.2 }), 30);
       st.showToast('表示中サブグラフを整列しました（' + der.visibleNodes.length + 'ノード）');
     });
-  }, [rf]);
+  }, [rf, visibleArea]);
 
   // キーボード（§2.2）。インライン編集中は無効化。
   useEffect(() => {

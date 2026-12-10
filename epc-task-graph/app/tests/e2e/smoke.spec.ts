@@ -178,3 +178,48 @@ test("CPのみ表示で背骨チェーンが抽出される（§9.2 / PR4）", a
     .click();
   await expect(page.locator(".date-value")).toContainText(/\d+\/\d+/);
 });
+
+// 詳細パネルがキャンバスに重なる幅（≤1280px）でも、右端でクリックしたタスクはパネルに隠れない。
+test("右端のタスクを選んでも詳細パネルに隠れない", async ({ page }) => {
+  await page.goto("/");
+  await openEditor(page);
+  await page.waitForFunction(() => !!(window as any).__APP);
+
+  const lastId: string = await page.evaluate(async () => {
+    const app = (window as any).__APP;
+    await app.getState().newProject("右端テスト");
+    const s = () => app.getState();
+    const ids: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const t = s().addTask(
+        { name: "R" + i, durationDays: 1, position: { x: i * 260, y: 0 } },
+        { edit: false },
+      );
+      if (ids.length) s().addDependencyChecked(ids[ids.length - 1], t.id);
+      ids.push(t.id);
+    }
+    s().setSelection({ taskId: null });
+    return ids[ids.length - 1];
+  });
+  await expect(page.locator(".task-node")).toHaveCount(4);
+  await expect(page.locator(".inspector")).toHaveCount(0);
+  await page.evaluate(() =>
+    (window as any).__APP.getState().runners.fitView?.(),
+  );
+  await page.waitForTimeout(600);
+
+  await page.locator(`.react-flow__node[data-id="${lastId}"]`).click();
+  const inspector = page.locator(".inspector");
+  await expect(inspector).toBeVisible();
+  await expect
+    .poll(async () => {
+      const n = await page
+        .locator(`.react-flow__node[data-id="${lastId}"]`)
+        .boundingBox();
+      const i = await inspector.boundingBox();
+      const a = await page.locator(".canvas-area").boundingBox();
+      if (!n || !i || !a) return false;
+      return n.x >= a.x && n.x + n.width <= Math.min(i.x, a.x + a.width);
+    })
+    .toBe(true);
+});

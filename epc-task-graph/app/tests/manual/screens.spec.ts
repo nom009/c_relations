@@ -212,6 +212,9 @@ test("依存関係グラフ", async ({ page }) => {
   await fitAndZoomAt(page, order, 0.9);
   await order.click();
   await expect(page.getByTestId("connect-hint")).toContainText("機器発注");
+  // クリックで詳細パネルが開き描画域が狭まるため、起点タスクを中央へ寄せ直す。
+  await page.evaluate(() => (window as any).__APP.getState().runners.centerSelected?.());
+  await page.waitForTimeout(700);
   await shot(page, "graph-connect");
   await page.getByTestId("connect-toggle").click();
 });
