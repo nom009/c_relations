@@ -141,9 +141,9 @@ test("概要・メニュー・検索", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(data).toBeHidden();
 
-  await page.getByRole("button", { name: "タスクを検索" }).first().click();
+  await page.getByRole("button", { name: "タスクを検索・操作" }).first().click();
   await expect(page.getByTestId("search-input")).toBeVisible();
-  await page.getByTestId("search-input").fill("配管");
+  // 入力が空のときは「操作」一覧とタスク候補が並ぶ（検索・操作パレット）。
   await expect(page.getByTestId("search-results")).toBeVisible();
   await shot(page, "search");
 });

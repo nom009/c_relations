@@ -208,7 +208,7 @@ function HelpButton() {
               <kbd>G</kbd>/<kbd>Y</kbd>/<kbd>T</kbd> ビュー切替
             </li>
             <li>
-              <kbd>{MOD_LABEL}</kbd>+<kbd>K</kbd> 検索してジャンプ
+              <kbd>{MOD_LABEL}</kbd>+<kbd>K</kbd> 検索・操作（タスクへジャンプ／操作名で実行）
             </li>
             <li>
               <kbd>H</kbd> 選択タスクの関係先をハイライト（世代指定可）
