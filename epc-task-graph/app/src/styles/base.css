@@ -327,7 +327,8 @@ input {
   display: flex;
   align-items: center;
   gap: 6px;
-  max-width: calc(100% - 420px);
+  /* 中央寄せのため左右対称に確保する: 右下ミニマップ（約 215px）＋余白 */
+  max-width: calc(100% - 470px);
   pointer-events: none;
   font-size: var(--fs-xs);
   color: var(--muted);
@@ -345,9 +346,13 @@ input {
   box-shadow: var(--shadow-sm);
 }
 .canvas-tips {
+  padding-right: 3px !important;
+}
+/* 狭いときは文言だけ省略し、閉じる × は常に見せる */
+.canvas-tips-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding-right: 3px !important;
 }
 .canvas-count {
   flex-shrink: 0;
@@ -382,9 +387,10 @@ input {
   }
 }
 
+/* つなぐ／配置（左上の ConnectBar）と重ならないよう、その下の段に出す */
 .focusbar {
   position: absolute;
-  top: 8px;
+  top: 48px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;

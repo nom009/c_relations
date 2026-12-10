@@ -86,6 +86,7 @@ const READABLE_ZOOM = 0.6; // LOD (<0.4) より上で文字が読める倍率
 const FIT_MAX_ZOOM = 1; // 少数ノードでも等倍より拡大しない
 const FIT_PAD = 40;
 const TOP_OVERLAY = 56; // ConnectBar 等の上部オーバーレイ分
+const CANVAS_TIPS = '空白をダブルクリックで作成 · ハンドルをドラッグで接続 · キー操作は「？ 使い方」';
 function autoNodeSize(n: VisibleNode): { w: number; h: number } {
   if (n.kind === 'aggregate') return { w: 172, h: 120 };
   return n.task.isMilestone ? { w: 160, h: 40 } : { w: 186, h: 72 };
@@ -896,7 +897,9 @@ export function CanvasArea() {
       <div className="canvas-status" data-testid="canvas-status">
         {tipsHidden || readOnly ? null : (
           <span className="canvas-tips">
-            空白をダブルクリックで作成 · ハンドルをドラッグで接続 · キー操作は「？ 使い方」
+            <span className="canvas-tips-text" title={CANVAS_TIPS}>
+              {CANVAS_TIPS}
+            </span>
             <button
               type="button"
               className="canvas-tips-close"

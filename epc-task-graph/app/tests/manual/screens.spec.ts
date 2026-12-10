@@ -190,7 +190,7 @@ test("依存関係グラフ", async ({ page }) => {
     s.toggleFocus(id);
   }, focusId);
   await page.getByRole("button", { name: "詳細を閉じる" }).click();
-  await fitAndZoomAt(page, await node(page, "配置・配管設計"), -300);
+  await fitAndZoomAt(page, await node(page, "配置・配管設計"), -600);
   await shot(page, "graph-focus");
   await page.evaluate(() => (window as any).__APP.getState().clearFocus());
 
@@ -238,7 +238,9 @@ test("タスクの追加と詳細パネル", async ({ page }) => {
   );
   const inspector = page.locator(".inspector");
   await expect(inspector).toBeVisible();
-  await fitAndZoomAt(page, await node(page, "主要機器の仕様確定"), -300);
+  // 詳細パネルで狭くなった画面に全体を収めると簡略表示になるため、選択タスクを中心に読める倍率で表示する。
+  await page.evaluate(() => (window as any).__APP.getState().runners.centerSelected?.());
+  await page.waitForTimeout(700);
   await shot(page, "inspector");
 
   await inspector.getByRole("tab", { name: /^つながり/ }).click();
