@@ -203,9 +203,11 @@ test("右端のタスクを選んでも詳細パネルに隠れない", async ({
   });
   await expect(page.locator(".task-node")).toHaveCount(4);
   await expect(page.locator(".inspector")).toHaveCount(0);
-  await page.evaluate(() =>
-    (window as any).__APP.getState().runners.fitView?.(),
-  );
+  // 追加直後の自動フィットが終わってから全体を表示する（fitView の Promise は中断されると解決しないため待たない）。
+  await page.waitForTimeout(700);
+  await page.evaluate(() => {
+    (window as any).__APP.getState().runners.fitView?.();
+  });
   await page.waitForTimeout(600);
 
   await page.locator(`.react-flow__node[data-id="${lastId}"]`).click();
