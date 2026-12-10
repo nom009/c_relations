@@ -97,8 +97,16 @@ async function expectGraphNodes(page: Page) {
   ).toBeVisible();
 }
 
-// 全体表示のあと、指定位置を中心にマウスホイールで拡大する（縮小しすぎると簡略表示になるため）。
-async function fitAndZoomAt(page: Page, at: Locator | "left", deltaY = -420) {
+// 現在のグラフ倍率（React Flow のビューポート transform の拡大率）。
+async function currentZoom(page: Page): Promise<number> {
+  return page
+    .locator(".react-flow__viewport")
+    .evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).a);
+}
+
+// 全体表示のあと、指定位置を中心にマウスホイールで目標倍率まで拡大する
+// （0.4 未満は簡略表示になるため。全体表示の倍率は画面幅やパネル開閉で変わるので、実測から差分を求める）。
+async function fitAndZoomAt(page: Page, at: Locator | "left", zoom = 0.6) {
   await page.evaluate(() => (window as any).__APP.getState().fit(0));
   await page.waitForTimeout(700);
   const pane = await page.locator(".react-flow").boundingBox();
@@ -112,10 +120,13 @@ async function fitAndZoomAt(page: Page, at: Locator | "left", deltaY = -420) {
       y = b.y + b.height / 2;
     }
   }
+  // React Flow のホイール拡大は 1 イベントで 2^(-deltaY*0.002) 倍。
+  const deltaY = -Math.log2(zoom / (await currentZoom(page))) / 0.002;
   await page.mouse.move(x, y);
   await page.mouse.wheel(0, deltaY);
   await page.waitForTimeout(600);
   await page.mouse.move(pane.x + 5, pane.y + pane.height - 5);
+  await expect.poll(() => currentZoom(page)).toBeGreaterThan(0.45);
 }
 
 async function showGraph(page: Page) {
@@ -170,7 +181,7 @@ test("依存関係グラフ", async ({ page }) => {
   await page.getByRole("button", { name: "絞り込み", exact: true }).click();
   await expect(page.locator(".filter-drawer")).toBeVisible();
   await page.locator(".filter-drawer").evaluate((el) => el.scrollTo(0, 0));
-  await fitAndZoomAt(page, "left", -300);
+  await fitAndZoomAt(page, "left");
   await shot(page, "filter-panel");
 
   // 保存した表示
@@ -190,7 +201,7 @@ test("依存関係グラフ", async ({ page }) => {
     s.toggleFocus(id);
   }, focusId);
   await page.getByRole("button", { name: "詳細を閉じる" }).click();
-  await fitAndZoomAt(page, await node(page, "配置・配管設計"), -600);
+  await fitAndZoomAt(page, await node(page, "配置・配管設計"), 0.65);
   await shot(page, "graph-focus");
   await page.evaluate(() => (window as any).__APP.getState().clearFocus());
 
@@ -214,7 +225,7 @@ test("クリティカルパス", async ({ page }) => {
   await expect(
     page.locator(".task-node.critical, .lod-node.critical").first(),
   ).toBeVisible();
-  await fitAndZoomAt(page, "left", -300);
+  await fitAndZoomAt(page, "left", 0.65);
   await shot(page, "graph-critical");
 });
 
