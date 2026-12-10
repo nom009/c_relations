@@ -209,7 +209,7 @@ test("依存関係グラフ", async ({ page }) => {
   await page.getByTestId("connect-toggle").click();
   await expect(page.getByTestId("connect-hint")).toBeVisible();
   const order = await node(page, "機器発注");
-  await fitAndZoomAt(page, order);
+  await fitAndZoomAt(page, order, 0.9);
   await order.click();
   await expect(page.getByTestId("connect-hint")).toContainText("機器発注");
   await shot(page, "graph-connect");
