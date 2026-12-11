@@ -70,14 +70,15 @@ describe('deriveVisibleGraph: WBS折り畳み集約（§2.7）', () => {
     expect(res.visibleEdges.length).toBe(1);
   });
 
-  it('collapsedForLevel はレベルを超える枝だけを折り畳む', () => {
+  it('collapsedForLevel は MS Project のアウトライン レベルと同じく、深さ level 以上の WBS を level 段でまとめる', () => {
     const tasks = [
       makeTask({ wbsCode: '1.1.1' }),
       makeTask({ wbsCode: '1.2.3' }),
       makeTask({ wbsCode: '2' }),
     ];
-    const collapsed = collapsedForLevel(tasks, 2);
-    expect(collapsed.sort()).toEqual(['1.1', '1.2']); // "2" は深さ1なので折り畳まれない
+    expect(collapsedForLevel(tasks, 2).sort()).toEqual(['1.1', '1.2']); // "2" は深さ1なので個別に出す
+    expect(collapsedForLevel(tasks, 1).sort()).toEqual(['1', '2']); // 下位 WBS が無い "2" も第1階層でまとめる
+    expect(collapsedForLevel(tasks, 3).sort()).toEqual(['1.1.1', '1.2.3']); // 第3階層の WBS 自体もまとめる
   });
 });
 

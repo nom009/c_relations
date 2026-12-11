@@ -107,6 +107,18 @@ test("4,000デモ生成→ISOLATEフィルタで可視数が大幅に減る（§
   await page.getByTestId("cp-toggle").click();
   await expect(page.locator(".agg-card.has-cp")).toHaveCount(0);
 
+  // 表示階層は MS Project のアウトライン レベルと同じ意味（第3階層の WBS 自体もまとめる）で、選択肢にカード数を添える。
+  const level = page.getByLabel("工程の表示階層");
+  await expect(level.locator('option[value="lv2"]')).toHaveText("第2階層まで（30）");
+  await expect(level.locator('option[value="lv3"]')).toHaveText("第3階層まで（149）");
+  await expect(level.locator('option[value="all"]')).toHaveText("タスクをすべて展開（4,000）");
+  const collapsedCount = () =>
+    page.evaluate(() => (window as any).__APP.getState().viewSpec.collapsedWbs.length);
+  await level.selectOption("lv3");
+  await expect.poll(collapsedCount).toBe(149); // 4,000件÷27件/WBS で末尾の WBS 1件は空
+  await level.selectOption("lv2");
+  await expect.poll(collapsedCount).toBe(30);
+
   // ISOLATE + 担当1部署でフィルタ
   const visible = await page.evaluate(() => {
     const app = (window as any).__APP;

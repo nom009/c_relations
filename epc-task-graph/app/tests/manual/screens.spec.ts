@@ -162,8 +162,8 @@ test("概要・メニュー・検索", async ({ page }) => {
 test("依存関係グラフ", async ({ page }) => {
   await openApp(page);
   await showGraph(page);
-  // サンプルはタスクをすべて展開した状態で開くため、表示階層で WBS ごとにまとめる。
-  await page.getByLabel("工程の表示階層").selectOption("group");
+  // サンプルはタスクをすべて展開した状態で開くため、表示階層で第1階層（最上位 WBS）ごとにまとめる。
+  await page.getByLabel("工程の表示階層").selectOption("lv1");
   await expect(page.locator(".agg-card").first()).toBeVisible();
   await page.evaluate(() => (window as any).__APP.getState().fit(0));
   await page.waitForTimeout(700);

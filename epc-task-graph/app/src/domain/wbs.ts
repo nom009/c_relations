@@ -18,17 +18,30 @@ export function wbsPrefixesOf(code: string): string[] {
   return out;
 }
 
-// 展開レベル level を超える深さのタスクを、level 段でまとめる折り畳み集合を返す。
+// 「第 level 階層まで」の折り畳み集合（MS Project のアウトライン レベル表示と同じ意味）。
+// 深さ level 以上の WBS は下位の有無にかかわらず level 段でまとめ、それより浅い WBS 直下のタスクは個別に出す。
 export function collapsedForLevel(tasks: Task[], level: number): string[] {
   const set = new Set<string>();
   for (const t of tasks) {
     const segs = (t.wbsCode || '').split('.').filter(Boolean);
-    if (segs.length > level) set.add(segs.slice(0, level).join('.'));
+    if (level >= 1 && segs.length >= level) set.add(segs.slice(0, level).join('.'));
   }
   return [...set];
 }
 
-// 全トッププレフィックス（"全折り畳み" 用）。
+// 「第 level 階層まで」で並ぶカード数（まとめカード＋個別タスク・絞り込み前）。表示階層の選択肢に添える目安。
+export function cardCountForLevel(tasks: Task[], level: number): number {
+  const set = new Set<string>();
+  let singles = 0;
+  for (const t of tasks) {
+    const segs = (t.wbsCode || '').split('.').filter(Boolean);
+    if (level >= 1 && segs.length >= level) set.add(segs.slice(0, level).join('.'));
+    else singles++;
+  }
+  return set.size + singles;
+}
+
+// 全トッププレフィックス（collapsedForLevel(tasks, 1) と同じ＝第1階層まで）。
 export function allTopPrefixes(tasks: Task[]): string[] {
   const set = new Set<string>();
   for (const t of tasks) {

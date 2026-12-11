@@ -800,12 +800,6 @@ export function LeftPanel() {
                 Lv{n}
               </button>
             ))}
-            <button
-              className="btn"
-              onClick={() => useApp.getState().collapseAll()}
-            >
-              全折り畳み
-            </button>
           </div>
 
           <CalendarEditor />

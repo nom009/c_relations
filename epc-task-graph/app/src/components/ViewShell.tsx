@@ -5,10 +5,11 @@ import { Icon } from "./workspace/Icon";
 //   ビューポート/スクロール位置/選択が保たれる）。復帰時に fitView は呼ばない。
 // 選択・フィルタ・折り畳みはストア共有状態なので「同期は基本なにもしない」で成立する。
 // ============================================================================
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useApp } from "../store/store";
 import {
+  cardCountForLevel,
   DISC_LABEL,
   isFilterActive,
   lookaheadWindow,
@@ -286,6 +287,42 @@ function Tab({
 // 絞り込み/タスクを追加も同じ帯に載るため、その分を見込んだ幅。
 const COMPACT_BAR_WIDTH = 1040;
 
+// 表示階層（MS Project のアウトライン レベルと同じ意味）。（ ）内は並ぶカード数の目安で、試さずに選べる。
+// tasks を購読するため ViewShell 本体から分け、編集のたびに各ビューを再描画させない。
+const LEVEL_OPTIONS = [
+  { value: "lv1", label: "第1階層まで", level: 1 },
+  { value: "lv2", label: "第2階層まで", level: 2 },
+  { value: "lv3", label: "第3階層まで", level: 3 },
+  { value: "all", label: "タスクをすべて展開", level: 99 },
+] as const;
+
+function LevelSelect() {
+  const tasks = useApp((s) => s.tasks);
+  const counts = useMemo(() => LEVEL_OPTIONS.map((o) => cardCountForLevel(tasks, o.level)), [tasks]);
+  return (
+    <select
+      className="graph-density"
+      aria-label="工程の表示階層"
+      title="（ ）内は並ぶカードの数（WBS のまとめ＋個別タスク・絞り込み前）"
+      defaultValue=""
+      onChange={(e) => {
+        const o = LEVEL_OPTIONS.find((x) => x.value === e.target.value);
+        if (o) useApp.getState().setExpandLevel(o.level);
+        e.target.value = "";
+      }}
+    >
+      <option value="" disabled>
+        表示階層
+      </option>
+      {LEVEL_OPTIONS.map((o, i) => (
+        <option key={o.value} value={o.value}>
+          {`${o.label}（${counts[i].toLocaleString()}）`}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export function ViewShell({ actions }: { actions?: ReactNode } = {}) {
   const activeView = useApp((s) => s.activeView);
   const critical = useApp((s) => s.cpHighlight);
@@ -333,28 +370,7 @@ export function ViewShell({ actions }: { actions?: ReactNode } = {}) {
           ))}
         </div>
         <div className="view-toolbar-actions">
-          <select
-            className="graph-density"
-            aria-label="工程の表示階層"
-            defaultValue=""
-            onChange={(e) => {
-              const v = e.target.value;
-              if (v === "group") useApp.getState().collapseAll();
-              else if (v === "lv1" || v === "lv2" || v === "lv3")
-                useApp.getState().setExpandLevel(Number(v.slice(2)));
-              else if (v === "all") useApp.getState().setExpandLevel(99);
-              e.target.value = "";
-            }}
-          >
-            <option value="" disabled>
-              表示階層
-            </option>
-            <option value="group">WBSごとにまとめる</option>
-            <option value="lv1">第1階層まで</option>
-            <option value="lv2">第2階層まで</option>
-            <option value="lv3">第3階層まで</option>
-            <option value="all">タスクをすべて展開</option>
-          </select>
+          <LevelSelect />
           <button
             className={"btn critical-toggle" + (critical ? " on" : "")}
             aria-pressed={critical}
