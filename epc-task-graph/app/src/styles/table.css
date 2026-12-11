@@ -399,32 +399,25 @@
 .colmenu-item:hover {
   background: var(--ctl-bg);
 }
-/* 表示密度（標準｜コンパクト）: 一覧の列メニューとガントのツールバーで共有する小さなセグメント */
+/* 表示密度（標準｜コンパクト）: 一覧の列メニューの先頭に置く2択（ガントはツールバーの単独トグル） */
 .density-seg {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.density-seg-label {
-  font-size: var(--fs-sm);
-  color: var(--muted);
-  white-space: nowrap;
-}
-.colmenu-pop .density-seg .btn {
-  min-height: 26px;
-  padding: 2px 9px;
-  font-size: var(--fs-sm);
-}
-.colmenu-pop .density-seg {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 2px;
   padding: 2px 4px 6px;
   margin-bottom: 4px;
   border-bottom: 1px solid var(--panel-border);
 }
-.colmenu-pop .density-seg-label {
-  flex-basis: 100%;
+.density-seg-label {
+  grid-column: 1 / -1;
   font-size: var(--fs-xs);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.density-seg .btn {
+  min-height: 26px;
+  padding: 2px 9px;
+  font-size: var(--fs-sm);
 }
 /* コンパクト（行高 28px）: 詰めるのは行の高さとセル内の上下余白だけ。文字サイズは変えない */
 .density-compact .tedit {

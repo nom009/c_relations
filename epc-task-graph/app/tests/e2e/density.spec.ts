@@ -115,8 +115,8 @@ test("表示密度: ガントのツールバーからも切り替わり、一覧
   await expect(page.locator(track).first()).toBeVisible();
   await expect.poll(() => heightOf(page, track)).toBe(COMFORTABLE);
 
-  await page.getByTestId("gantt-density-compact").click();
-  await expect(page.getByTestId("gantt-density-compact")).toHaveAttribute(
+  await page.getByTestId("gantt-density-toggle").click();
+  await expect(page.getByTestId("gantt-density-toggle")).toHaveAttribute(
     "aria-pressed",
     "true",
   );

@@ -25,7 +25,6 @@ import {
 import { useApp } from '../../store/store';
 import { useCpm, useTableRows } from '../../store/hooks';
 import { useRowHeight } from '../table/rowHeight';
-import { DensityToggle } from '../table/DensityToggle';
 import { dateRange, varianceLabel } from '../scheduleFormat';
 import { shortDate } from '../../domain/insights';
 
@@ -287,7 +286,7 @@ export function GanttView({ active }: { active: boolean }) {
     <div className={'ganttview' + (density === 'compact' ? ' density-compact' : '')}>
       <div className="gantt-toolbar">
         <span className="stat">
-          ガント：<b>{rows.length}</b> 行 · 表示期間 <b>{Math.round(spanDays)}</b> 日
+          <b>{rows.length}</b> 行 · 期間 <b>{Math.round(spanDays)}</b> 日
         </span>
         <span className="gantt-legend" aria-label="凡例">
           {(['E', 'P', 'C'] as const).map((d) => (
@@ -339,6 +338,17 @@ export function GanttView({ active }: { active: boolean }) {
         >
           ベースライン
         </button>
+        <button
+          className={'btn' + (density === 'compact' ? ' on' : '')}
+          title="行を詰めて多く表示（表示密度。一覧の「列 ▾」と共通）"
+          aria-pressed={density === 'compact'}
+          data-testid="gantt-density-toggle"
+          onClick={() =>
+            useApp.getState().setRowDensity(density === 'compact' ? 'comfortable' : 'compact')
+          }
+        >
+          コンパクト
+        </button>
         <span className="gantt-zoom">
           日幅
           <button
@@ -364,7 +374,6 @@ export function GanttView({ active }: { active: boolean }) {
             自動
           </button>
         </span>
-        <DensityToggle testIdPrefix="gantt-" />
       </div>
 
       <div className="gantt-main">
