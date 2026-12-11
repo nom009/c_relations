@@ -30,7 +30,7 @@ button svg {
 .workspace-nav {
   width: 234px;
   flex-shrink: 0;
-  background: #fff;
+  background: var(--surface);
   border-right: 1px solid var(--panel-border);
   display: flex;
   flex-direction: column;
@@ -56,8 +56,8 @@ button svg {
   width: 36px;
   height: 38px;
   background: var(--accent);
-  color: #fff;
-  border-radius: 10px;
+  color: var(--on-solid);
+  border-radius: var(--radius-md);
 }
 .workspace-brand small {
   display: block;
@@ -75,7 +75,7 @@ button svg {
   margin: 32px 0 27px;
   background: var(--surface-2);
   border: 1px solid var(--panel-border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 10px;
   color: var(--muted);
   font-size: var(--fs-md);
@@ -103,7 +103,7 @@ button svg {
   padding: 12px 13px;
   font-size: var(--fs-base);
   text-align: left;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   margin-bottom: 4px;
   color: var(--muted);
   white-space: nowrap;
@@ -187,7 +187,7 @@ button svg {
   min-height: 69px;
   padding: 0 34px;
   gap: 9px;
-  background: #fff;
+  background: var(--surface);
   flex-wrap: nowrap;
 }
 .header .brand,
@@ -221,7 +221,7 @@ button svg {
   border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
-  color: #4b7762;
+  color: var(--success-text);
   cursor: default;
 }
 .header .savebadge-dot {
@@ -235,18 +235,18 @@ button svg {
   color: var(--muted);
 }
 .header .savebadge.dirty .savebadge-dot {
-  background: #d97706;
+  background: var(--warn);
 }
 .header .savebadge.error {
-  color: #a3283c;
-  background: #fdecef;
-  border-color: #f3c2cb;
+  color: var(--danger-text);
+  background: var(--danger-weak);
+  border-color: var(--danger-border-soft);
 }
 /* サーバー版専用 */
 .header .savebadge.conflict {
-  color: #92400e;
-  background: #fff3d6;
-  border-color: #f0d28a;
+  color: var(--warn-text);
+  background: var(--warn-weak);
+  border-color: var(--warn-border);
 }
 .header .savebadge-short {
   display: none;
@@ -290,7 +290,7 @@ button svg {
 }
 .sample-badge {
   border: 1px solid var(--border-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 1px 5px;
   font-size: var(--fs-sm);
 }
@@ -324,9 +324,9 @@ button svg {
 }
 .btn.primary {
   background: var(--accent);
-  box-shadow: 0 2px 3px #2857d926;
-  color: #fff;
-  border: 1px solid #234dca;
+  box-shadow: 0 2px 3px color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--on-solid);
+  border: 1px solid var(--accent-hover);
   padding: 10px 15px;
 }
 .overview-scroll {
@@ -341,19 +341,19 @@ button svg {
   margin-bottom: 23px;
 }
 .metric {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--panel-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 20px 21px;
   display: block;
   min-width: 0;
   text-align: left;
   color: var(--ink);
-  box-shadow: 0 2px 3px #172c4f02;
+  box-shadow: 0 2px 3px color-mix(in srgb, var(--surface-dark) 1%, transparent);
 }
 .metric-action:hover {
   border-color: var(--accent-border);
-  box-shadow: 0 3px 12px #24477108;
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--surface-dark) 3%, transparent);
 }
 .metric-label {
   font-size: var(--fs-sm);
@@ -404,15 +404,15 @@ button svg {
 .progress-track {
   height: 4px;
   background: var(--ctl-hover);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   margin: -2px 0 12px;
   overflow: hidden;
 }
 .progress-track i {
   display: block;
   height: 100%;
-  background: #3765da;
-  border-radius: 4px;
+  background: var(--accent);
+  border-radius: var(--radius-xs);
 }
 .metric:first-child .metric-value {
   margin-bottom: 14px;
@@ -424,11 +424,11 @@ button svg {
 }
 .surface {
   border: 1px solid var(--panel-border);
-  border-radius: 11px;
-  background: #fff;
+  border-radius: var(--radius);
+  background: var(--surface);
   min-width: 0;
   overflow: hidden;
-  box-shadow: 0 2px 3px #172c4f02;
+  box-shadow: 0 2px 3px color-mix(in srgb, var(--surface-dark) 1%, transparent);
 }
 .section-heading {
   display: flex;
@@ -504,7 +504,7 @@ button svg {
   font-weight: 400;
 }
 .disc-letter {
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   height: 29px;
   width: 27px;
   display: grid;
@@ -512,20 +512,20 @@ button svg {
   font-size: var(--fs-sm);
 }
 .E {
-  --phase-color: #345bbe;
-  --phase-bg: #edf2ff;
+  --phase-color: var(--phase-E-ink);
+  --phase-bg: var(--phase-E-bg);
 }
 .P {
-  --phase-color: #8a601e;
-  --phase-bg: #fcf3e3;
+  --phase-color: var(--phase-P-ink);
+  --phase-bg: var(--phase-P-bg);
 }
 .C {
-  --phase-color: #206d56;
-  --phase-bg: #e7f5ef;
+  --phase-color: var(--phase-C-ink);
+  --phase-bg: var(--phase-C-bg);
 }
 .OTHER {
-  --phase-color: #738098;
-  --phase-bg: #eef0f4;
+  --phase-color: var(--phase-OTHER-ink);
+  --phase-bg: var(--phase-OTHER-bg);
 }
 .disc-letter {
   background: var(--phase-bg);
@@ -599,23 +599,23 @@ button svg {
   flex: 0 0 7px;
 }
 .signal.red {
-  background: #dc6971;
+  background: var(--signal-red);
 }
 .signal.blue {
-  background: #5278df;
+  background: var(--signal-blue);
 }
 .signal.amber {
-  background: #c99236;
+  background: var(--signal-amber);
 }
 .signal.green {
-  background: #3f9b7e;
+  background: var(--signal-green);
 }
 .count-pill {
   font-size: var(--fs-sm);
   background: var(--ctl-bg);
   border: 1px solid var(--panel-border);
   padding: 4px 8px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   color: var(--muted);
 }
 .milestone-list {
@@ -651,20 +651,20 @@ button svg {
   height: 19px;
   border: 1px solid var(--panel-border);
   border-radius: 50%;
-  color: #4a6abf;
-  background: #fff;
+  color: var(--accent-text);
+  background: var(--surface);
   z-index: 1;
 }
 .milestone-marker > span {
   width: 6px;
   height: 6px;
-  background: #7d9bea;
+  background: var(--signal-blue);
   transform: rotate(45deg);
 }
 .milestone-marker.done {
-  background: #eaf5ef;
-  color: #34795e;
-  border-color: #eaf5ef;
+  background: var(--success-weak);
+  color: var(--success-text);
+  border-color: var(--success-weak);
 }
 .milestone-name {
   font-size: var(--fs-sm);
@@ -700,9 +700,9 @@ button svg {
 .critical-row {
   width: 100%;
   border: 0;
-  border-bottom: 1px solid #f0f2f7;
+  border-bottom: 1px solid var(--divider);
   padding: 15px 24px;
-  background: #fff;
+  background: var(--surface);
   text-align: left;
   font-size: var(--fs-sm);
 }
@@ -748,7 +748,7 @@ button svg {
   align-items: center;
   gap: 5px;
   justify-self: start;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   font-size: var(--fs-sm);
   line-height: 1;
   padding: 5px 7px;
@@ -769,12 +769,12 @@ button svg {
   background: var(--accent-weak);
 }
 .status-pill.ON_HOLD {
-  color: #866020;
-  background: #fff6e7;
+  color: var(--warn-text);
+  background: var(--warn-soft);
 }
 .status-pill.DONE {
-  color: #327c60;
-  background: #eaf5ee;
+  color: var(--success-text);
+  background: var(--success-weak);
 }
 .section-foot {
   display: flex;
@@ -785,7 +785,7 @@ button svg {
   padding: 14px 24px;
 }
 .attention-summary .section-heading > svg {
-  color: #826b44;
+  color: var(--warn-text);
   width: 17px;
 }
 .attention-item {
@@ -802,7 +802,7 @@ button svg {
 .attention-dot {
   width: 7px;
   height: 7px;
-  background: #cd9946;
+  background: var(--signal-amber);
   border-radius: 50%;
   margin-top: 6px;
   flex-shrink: 0;
@@ -838,7 +838,7 @@ button svg {
   place-items: center;
   text-align: center;
   padding: 40px 20px;
-  color: #3f7962;
+  color: var(--success-text);
 }
 .attention-clear strong {
   font-size: var(--fs-base);
@@ -887,7 +887,7 @@ button svg {
   color: var(--accent);
   width: 84px;
   height: 84px;
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
   margin-bottom: 12px;
 }
 .overview-empty h2 {
@@ -910,7 +910,7 @@ button svg {
   border: 0;
   padding: 5px;
   color: var(--muted);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
 }
 .icon-button:hover {
   background: var(--ctl-hover);
@@ -925,7 +925,7 @@ button svg {
 .filter-drawer {
   width: 268px;
   flex-shrink: 0;
-  background: #fff;
+  background: var(--surface);
   border-right: 1px solid var(--panel-border);
   overflow: auto;
 }
@@ -941,7 +941,7 @@ button svg {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: #fff;
+  background: var(--surface);
 }
 .filter-drawer > .panel {
   width: auto;
@@ -957,7 +957,7 @@ button svg {
 .inspector {
   width: 315px;
   flex-shrink: 0;
-  background: #fff;
+  background: var(--surface);
   border-left: 1px solid var(--panel-border);
   overflow: auto;
 }
@@ -973,7 +973,7 @@ button svg {
 }
 .viewtabs-bar {
   padding: 11px 17px;
-  background: #fff;
+  background: var(--surface);
 }
 .viewtabs {
   background: transparent;
@@ -981,7 +981,7 @@ button svg {
 }
 .viewtab {
   font-size: var(--fs-md);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 7px 13px;
 }
 .viewtab.active {
@@ -1005,8 +1005,8 @@ button svg {
   font-size: var(--fs-md);
   padding: 8px;
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
-  background: #fff;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 .panel .chip {
   font-size: var(--fs-sm);
@@ -1018,8 +1018,8 @@ button svg {
   font-size: var(--fs-sm);
 }
 .task-node {
-  border-radius: 9px;
-  box-shadow: 0 3px 12px #24446b0c;
+  border-radius: var(--radius-md);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--surface-dark) 5%, transparent);
 }
 .task-name {
   font-size: var(--fs-base);
@@ -1031,7 +1031,7 @@ button svg {
   font-size: var(--fs-sm);
 }
 .toasts {
-  z-index: 200;
+  z-index: var(--z-toast);
 }
 .toast {
   font-size: var(--fs-base);
@@ -1164,8 +1164,8 @@ button svg {
     position: absolute;
     top: 0;
     bottom: 0;
-    z-index: 35;
-    box-shadow: 12px 0 25px #253b6118;
+    z-index: var(--z-drawer);
+    box-shadow: 12px 0 25px color-mix(in srgb, var(--surface-dark) 9%, transparent);
   }
   .workspace-main .header {
     padding-inline: 24px;
@@ -1231,8 +1231,8 @@ button svg {
     right: 0;
     top: 0;
     bottom: 0;
-    z-index: 36;
-    box-shadow: -15px 0 35px #1b315b17;
+    z-index: var(--z-inspector);
+    box-shadow: -15px 0 35px color-mix(in srgb, var(--surface-dark) 9%, transparent);
   }
   .workspace-breadcrumb {
     font-size: var(--fs-sm);
@@ -1250,7 +1250,7 @@ button svg {
   .brand-symbol {
     width: 33px;
     height: 33px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
   }
   .workspace-main .header {
     padding-inline: 16px;
@@ -1557,7 +1557,7 @@ button svg {
   color: var(--muted);
 }
 .workspace-foot > span:last-child {
-  color: #5c7467;
+  color: var(--success-text);
 }
 .metrics {
   align-items: stretch;
@@ -1617,9 +1617,9 @@ button svg {
   background: transparent;
 }
 .critical-toggle.on {
-  background: #fff0f1;
-  color: #b24b57;
-  box-shadow: inset 0 0 0 1px #f5d9dd;
+  background: var(--danger-weak);
+  color: var(--danger-text);
+  box-shadow: inset 0 0 0 1px var(--danger-border-soft);
 }
 /* 絞り込みドロワーを開いて作業領域が狭くなってもツールバーを1行に保つ（≤760px は下の規則で折り返す） */
 .viewtabs-bar {
@@ -1709,11 +1709,11 @@ button svg {
   display: block;
   width: 100%;
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
-  background: #fff;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   padding: 10px 12px;
   margin-top: 7px;
-  color: #25344c;
+  color: var(--ink);
   font-size: var(--fs-base);
   line-height: 1.6;
   font-weight: 400;
@@ -1722,7 +1722,7 @@ button svg {
 .form-field input:hover,
 .form-field textarea:hover,
 .form-field select:hover {
-  border-color: #b8c7e3;
+  border-color: var(--accent-border);
 }
 .form-field small {
   display: block;
@@ -1760,7 +1760,7 @@ button svg {
   padding-top: 18px;
   margin-top: 10px;
   font-size: var(--fs-base);
-  color: #53657e;
+  color: var(--ink-soft);
 }
 .form-details > summary {
   cursor: pointer;
@@ -1771,14 +1771,14 @@ button svg {
   max-height: 90dvh;
   padding: 0;
   border: 1px solid var(--panel-border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   color: var(--ink);
-  background: #fff;
-  box-shadow: 0 25px 100px #16274830;
+  background: var(--surface);
+  box-shadow: 0 25px 100px color-mix(in srgb, var(--surface-dark) 19%, transparent);
   overflow: auto;
 }
 .workspace-dialog::backdrop {
-  background: #17263e50;
+  background: var(--scrim);
   backdrop-filter: blur(3px);
 }
 .dialog-header {
@@ -1821,7 +1821,7 @@ button svg {
 }
 .required {
   font-size: var(--fs-sm);
-  color: #876853;
+  color: var(--warn-text);
   margin-left: 6px;
 }
 .settings-week {
@@ -1832,7 +1832,7 @@ button svg {
 .settings-week button {
   flex: 1;
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 10px 0;
   background: var(--surface-2);
   font-size: var(--fs-base);
@@ -1841,7 +1841,7 @@ button svg {
 .settings-week button.active {
   background: var(--accent-weak);
   border-color: var(--accent-border);
-  color: #345fcd;
+  color: var(--accent-text);
 }
 .storage-note {
   padding: 15px;
@@ -1849,7 +1849,7 @@ button svg {
   color: var(--muted);
   font-size: var(--fs-sm);
   line-height: 1.8;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .storage-wipe {
   display: flex;
@@ -1861,7 +1861,7 @@ button svg {
 .storage-wipe .btn {
   font-size: var(--fs-sm);
   padding: 5px 9px;
-  background: #fff;
+  background: var(--surface);
 }
 /* 祝日プリセット（左パネル・設定ダイアログ共用） */
 .holiday-presets {
@@ -1914,7 +1914,7 @@ button svg {
   color: var(--danger-text);
   background: var(--danger-weak);
   border: 1px solid var(--danger-border);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   padding: 4px 6px;
   margin-left: auto;
 }
@@ -1952,7 +1952,7 @@ button svg {
 }
 .progress-control output {
   font-size: var(--fs-base);
-  color: #4e6482;
+  color: var(--ink-soft);
   min-width: 40px;
   text-align: right;
 }
@@ -1969,18 +1969,18 @@ button svg {
   font-size: var(--fs-base);
 }
 .impact-preview {
-  border: 1px solid #dce7ff;
-  border-radius: 9px;
+  border: 1px solid var(--accent-soft);
+  border-radius: var(--radius-md);
   background: var(--surface-2);
   padding: 14px;
   margin-top: -3px;
   margin-bottom: 20px;
-  color: #3b659e;
+  color: var(--accent-text);
 }
 .impact-preview.later {
-  border-color: #efe0c7;
-  background: #fffbf4;
-  color: #8d672c;
+  border-color: var(--warn-border-soft);
+  background: var(--warn-soft);
+  color: var(--warn-text);
 }
 .impact-preview > div:first-child {
   display: flex;
@@ -2018,7 +2018,7 @@ button svg {
 }
 .form-error {
   font-size: var(--fs-sm);
-  color: #bb4053;
+  color: var(--danger-text);
 }
 .relation-heading {
   display: flex;
@@ -2036,7 +2036,7 @@ button svg {
 }
 .relation-item {
   border: 1px solid var(--panel-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   margin-bottom: 9px;
 }
@@ -2066,8 +2066,8 @@ button svg {
   width: 140px;
   padding: 5px 2px;
   border: 1px solid var(--panel-border);
-  border-radius: 4px;
-  background: #fff;
+  border-radius: var(--radius-xs);
+  background: var(--surface);
 }
 .relation-controls label {
   display: flex;
@@ -2078,7 +2078,7 @@ button svg {
   width: 38px;
   padding: 5px 1px;
   border: 1px solid var(--panel-border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: var(--fs-sm);
 }
 .relation-controls > .icon-button {
@@ -2089,12 +2089,12 @@ button svg {
   font-size: var(--fs-md);
   padding: 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .depadder-item {
   width: 100%;
   border: 0;
-  background: #fff;
+  background: var(--surface);
   text-align: left;
   padding: 10px;
   font-size: var(--fs-md);
@@ -2128,7 +2128,7 @@ button svg {
 .schedule-cards > div {
   background: var(--ctl-bg);
   padding: 14px 10px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .schedule-cards span {
   display: block;
@@ -2153,10 +2153,10 @@ button svg {
   display: block;
   font-size: var(--fs-4xl);
   margin-top: 12px;
-  color: #315eaa;
+  color: var(--accent-text);
 }
 .float-card.critical b {
-  color: #ac515e;
+  color: var(--danger-text);
 }
 .float-card b small {
   font-size: var(--fs-base);
@@ -2181,15 +2181,15 @@ button svg {
 .schedule-note {
   margin: 12px 0 0;
   padding: 8px 10px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--accent-weak);
-  color: #3557a0;
+  color: var(--accent-text);
   font-size: var(--fs-sm);
   line-height: 1.7;
 }
 .schedule-note.done {
-  background: #eef6f0;
-  color: #2f6b45;
+  background: var(--success-weak);
+  color: var(--success-text);
 }
 .schedule-progress {
   margin: 14px 0 0;
@@ -2286,7 +2286,7 @@ button svg {
 .table-toolbar,
 .gantt-toolbar {
   font-size: var(--fs-md);
-  background: #fff;
+  background: var(--surface);
   min-height: 48px;
 }
 .table-toolbar .btn,
@@ -2300,18 +2300,18 @@ button svg {
   font-size: var(--fs-sm);
 }
 .gantt-bar {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .bulkbar {
   background: var(--accent-weak);
   border-color: var(--accent-border);
 }
 .bulkbar .bulk-count {
-  color: #355b9d;
+  color: var(--accent-text);
 }
 .bulkbar .bulk-select,
 .bulkbar .bulk-assignee {
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
 }
 .search-item {
@@ -2369,8 +2369,8 @@ button svg {
     right: 0;
     top: 0;
     bottom: 0;
-    z-index: 36;
-    box-shadow: -15px 0 35px #1b315b17;
+    z-index: var(--z-inspector);
+    box-shadow: -15px 0 35px color-mix(in srgb, var(--surface-dark) 9%, transparent);
   }
   /* 保存済み・保存中はドットのみ、エラー・競合は短い文言の札に（全文は title と読み上げ用テキストで保持） */
   .workspace-main .header .savebadge:not(.error):not(.conflict) {
@@ -2697,12 +2697,12 @@ button svg {
   top: 0;
   z-index: 1;
   padding: 8px 25px 6px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   color: var(--muted);
   font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--divider);
 }
 .search-dialog .search-item.cmd {
   padding: 9px 25px;
@@ -2726,7 +2726,7 @@ button svg {
   padding: 1px 6px;
   border: 1px solid var(--panel-border);
   border-bottom-width: 2px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--surface-2);
   color: var(--muted);
   font: 600 var(--fs-2xs) / 1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -2752,20 +2752,20 @@ button svg {
 .writer-lock-overlay {
   position: fixed;
   inset: 0;
-  z-index: 10000;
+  z-index: var(--z-lock);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(245, 247, 251, 0.97);
+  background: color-mix(in srgb, var(--bg) 97%, transparent);
 }
 .writer-lock-card {
   max-width: 480px;
   padding: 32px 36px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--panel-border);
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(40, 87, 217, 0.12);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 32px color-mix(in srgb, var(--accent) 12%, transparent);
   text-align: center;
   color: var(--ink);
 }
@@ -2799,7 +2799,7 @@ button svg {
   max-width: 640px;
   margin: 0;
   font-size: var(--fs-md);
-  color: #bb4053;
+  color: var(--danger-text);
   word-break: break-word;
 }
 .error-boundary-actions {
@@ -2809,16 +2809,16 @@ button svg {
 .role-badge {
   font-size: var(--fs-sm);
   font-weight: 600;
-  color: #7a4b00;
-  background: #fff3d6;
-  border: 1px solid #f0d28a;
+  color: var(--warn-text);
+  background: var(--warn-weak);
+  border: 1px solid var(--warn-border);
   border-radius: 999px;
   padding: 2px 10px;
   white-space: nowrap;
 }
 .account-chip {
   font-size: var(--fs-sm);
-  color: #5b6475;
+  color: var(--muted);
   max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2851,7 +2851,7 @@ button svg {
   min-width: 0;
 }
 .form-error {
-  color: #bb4053;
+  color: var(--danger-text);
   font-size: var(--fs-md);
   margin-bottom: 8px;
 }
@@ -2870,9 +2870,9 @@ button svg {
   border-radius: 3px;
 }
 .graph-density {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   padding: 6px 7px;
   font-size: var(--fs-sm);
@@ -3011,12 +3011,12 @@ button svg {
   bottom: 0;
   width: 0;
   margin-left: -1px;
-  border-left: 2px solid #d24b43;
+  border-left: 2px solid var(--signal-red);
   pointer-events: none;
   z-index: 1;
 }
 .phase-marker.now {
-  border-left: 2px dashed #3b6fd8;
+  border-left: 2px dashed var(--accent);
 }
 .phase-scale .phase-marker {
   top: 22px;
@@ -3031,8 +3031,8 @@ button svg {
   font-size: var(--fs-xs);
   line-height: 18px;
   white-space: nowrap;
-  background: #fdecea;
-  color: #a52a22;
+  background: var(--danger-weak);
+  color: var(--danger-text);
 }
 .phase-flag.to-left {
   margin-left: -3px;
@@ -3055,10 +3055,10 @@ button svg {
   gap: 14px;
   margin-bottom: 17px;
   padding: 14px 18px;
-  border: 1px solid #eadfca;
-  border-radius: 8px;
-  background: #fdf8ee;
-  color: #b07a1c;
+  border: 1px solid var(--warn-border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--warn-text);
 }
 .stale-banner > div {
   flex: 1;
@@ -3067,13 +3067,13 @@ button svg {
 .stale-banner strong {
   display: block;
   font-size: var(--fs-md);
-  color: #7d5413;
+  color: var(--warn-text);
 }
 .stale-banner p {
   margin: 4px 0 0;
   font-size: var(--fs-sm);
   line-height: 1.7;
-  color: #5f6673;
+  color: var(--muted);
 }
 .stale-banner .btn {
   flex: none;
@@ -3086,20 +3086,20 @@ button svg {
 .attention-card {
   margin: 0 24px 12px;
   padding: 12px 14px;
-  border: 1px solid #eadfca;
-  border-radius: 8px;
-  background: #fdf8ee;
+  border: 1px solid var(--warn-border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
   font-size: var(--fs-sm);
 }
 .attention-card strong {
   display: block;
   font-size: var(--fs-md);
-  color: #7d5413;
+  color: var(--warn-text);
 }
 .attention-card p {
   margin: 6px 0 10px;
   line-height: 1.7;
-  color: #5f6673;
+  color: var(--muted);
 }
 .attention-card.baseline-cta {
   border-color: var(--panel-border);
@@ -3114,7 +3114,7 @@ button svg {
   margin: 12px 24px 0;
   font-size: var(--fs-sm);
   font-weight: 600;
-  color: #4e5665;
+  color: var(--ink-soft);
 }
 .attention-group-title span {
   font-weight: 400;
@@ -3152,7 +3152,7 @@ button svg {
   line-height: 1.5;
 }
 .attention-dot.late {
-  background: #c8483f;
+  background: var(--signal-red);
 }
 .attention-more {
   margin: 6px 24px 0;

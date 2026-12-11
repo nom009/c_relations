@@ -23,7 +23,16 @@
   /* 文字 */
   --ink: #202839;
   --muted: #647084; /* 副文字（白4.9 / --bg 4.7 で AA） */
-  --faint: #647084;
+  --ink-soft: #475569; /* 本文より一段弱い濃色文字（見出し補助・凡例） */
+  --on-solid: #ffffff; /* 色塗り地（accent/danger 等）の上の文字・ハイライト */
+  --on-dark: #e2e8f0; /* 濃色地（--surface-dark）の上の文字 */
+  --divider: #f1f5f9; /* 面内の細い区切り・薄い地 */
+  --neutral: #94a3b8; /* 無彩の装飾線・非活性アイコン（文字には使わない） */
+  --neutral-weak: #cbd5e1;
+  --surface-dark: #0f172a; /* 濃色地（トースト/ツールチップ/ヒント）。影・スクリムの基色にも使う */
+  --surface-dark-2: #1e293b;
+  --scrim: rgba(15, 23, 42, 0.35); /* ダイアログ/検索の背面を覆う幕 */
+  --shade: #000000; /* 影・陰影の基色（color-mix で透過させて使う） */
   /* アクセント */
   --accent: #2857d9; /* ソリッド地・白文字 AA */
   --accent-hover: #2048b9;
@@ -32,20 +41,79 @@
   --accent-soft: #dbe4fb; /* 選択行/ホバー等、weakより一段濃い地 */
   --accent-border: #bccbf2;
   --focus-ring: #769afb;
+  --accent-ring: color-mix(in srgb, var(--accent) 18%, transparent); /* 入力フォーカスの外周 */
+  --brand-violet: #7c3aed; /* ブランドマーク/ロゴの差し色 */
+  /* 関係ハイライト（選択ノードの上流/下流を示す。nodes.css） */
+  --rel: #6366f1;
+  --rel-origin: #4338ca;
+  --rel-up: #0ea5e9;
   /* 状態 */
   --danger: #dc2626;
   --danger-text: #b91c1c;
   --danger-weak: #fef2f2;
   --danger-border: #fca5a5;
+  --danger-border-soft: #f4cdd7; /* 控えめな赤の枠 */
   --crit: #ef4444; /* クリティカルパス強調（線/地）。白文字は載せない */
-  /* 形 */
-  --radius: 12px;
+  /* 注意（琥珀）: 余裕日数の目安・保留・未確認など。文字は --warn-text / --warn-strong */
+  --warn: #d97706;
+  --warn-bright: #f59e0b; /* 線・点・アイコン（文字には使わない） */
+  --warn-strong: #b45309; /* 注意の文字（--warn-weak 地で AA） */
+  --warn-text: #7d5413; /* 注意の濃い文字（淡い琥珀地・本文サイズ） */
+  --warn-weak: #fff3d6;
+  --warn-soft: #fdf8ee; /* 注意のごく淡い地 */
+  --warn-border: #f0d28a;
+  --warn-border-soft: #eadfca;
+  /* 完了/成功 */
+  --success: #059669;
+  --success-text: #2a7a52; /* --success-weak 地で AA */
+  --success-weak: #eaf5ef;
+  --success-border: #a9e5c1;
+  /* 信号灯（進捗ランプ・マーカー） */
+  --signal-red: #d24b43;
+  --signal-blue: #5278df;
+  --signal-amber: #cd9946;
+  --signal-green: #3f9b7e;
+  /* 工程フェーズ（workspace.css の .E/.P/.C/.OTHER が --phase-color/--phase-bg へ割り当てる） */
+  --phase-E-ink: #345bbe;
+  --phase-E-bg: #edf2ff;
+  --phase-P-ink: #8a601e;
+  --phase-P-bg: #fcf3e3;
+  --phase-C-ink: #206d56;
+  --phase-C-bg: #e7f5ef;
+  --phase-OTHER-ink: #738098;
+  --phase-OTHER-bg: #eef0f4;
+  /* 接続時の通電エフェクト（graph-extra.css） */
+  --fx-circuit: #34f5b0;
+  --fx-circuit-light: #a7ffe0;
+  --fx-circuit-bright: #eafff6;
+  --fx-circuit-end: #10b981;
+  --fx-circuit-shade: #052e22;
+  /* 形（角丸の段: 4 / 7 / 10 / 12 / 16 / 20。999px=ピル・50%=円・0〜3px は生値可） */
+  --radius-xs: 4px;
   --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.04);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.1);
   --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.16);
+  --shadow-pop: 0 6px 20px rgba(0, 0, 0, 0.18); /* ポップオーバー・メニュー */
+  --shadow-float: 0 4px 14px rgba(0, 0, 0, 0.25); /* 濃色地の浮遊バー・ヒント */
   --header-bg: rgba(255, 255, 255, 0.8);
   --header-ink: var(--ink);
+  /* 重なり順（z-index ≥10 は必ずここのトークンを使う。0〜9 は部品内の局所的な積み順として生値可） */
+  --z-node-fx: 12; /* ノード上の演出（接続バースト） */
+  --z-popover: 20; /* 表内ポップオーバー */
+  --z-drawer: 35; /* 絞り込みドロワー */
+  --z-inspector: 36; /* 詳細パネル（ドロワーより前面） */
+  --z-header: 50; /* ヘッダ（ドロップダウンの潜り込み防止） */
+  --z-help: 60; /* ヘルプのポップ */
+  --z-menu: 90; /* ヘッダ配下のメニュー */
+  --z-overlay: 100; /* 検索などの全面オーバーレイ */
+  --z-dialog: 200; /* ダイアログ・オンボーディング */
+  --z-toast: 200; /* トースト */
+  --z-lock: 10000; /* 書込ロックなど最前面 */
   /* 文字組み: Windows 社内PCでも日本語が UD/游/メイリオで描画されるよう明示 */
   --font-sans:
     Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'BIZ UDPGothic', 'Yu Gothic UI',
@@ -102,7 +170,7 @@ body {
 
 .header {
   position: relative;
-  z-index: 50; /* backdrop-filter が作る重なり文脈をビュー領域より前面へ（ドロップダウンの潜り込み防止） */
+  z-index: var(--z-header); /* backdrop-filter が作る重なり文脈をビュー領域より前面へ（ドロップダウンの潜り込み防止） */
   background: var(--header-bg);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
@@ -123,21 +191,21 @@ body {
   border-right: 1px solid var(--panel-border);
 }
 .header .brand-mark line {
-  stroke: #c7d2fe;
+  stroke: var(--accent-border);
   stroke-width: 1.6;
 }
 .header .brand-mark circle {
   fill: var(--accent);
 }
 .header .brand-mark circle:nth-of-type(2) {
-  fill: #7c3aed; /* 中央ノードだけ紫でアクセント（動きのある識別性） */
+  fill: var(--brand-violet); /* 中央ノードだけ紫でアクセント（動きのある識別性） */
 }
 .header .brand-name {
   font-weight: 700;
   font-size: var(--fs-base);
   letter-spacing: -0.02em;
   color: var(--ink);
-  background: linear-gradient(90deg, var(--accent), #7c3aed);
+  background: linear-gradient(90deg, var(--accent), var(--brand-violet));
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -190,8 +258,8 @@ input {
 }
 .btn.primary {
   background: var(--accent);
-  color: #fff;
-  box-shadow: 0 1px 2px rgba(0, 113, 227, 0.35);
+  color: var(--on-solid);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .btn.primary:hover {
   background: var(--accent-hover);
@@ -199,19 +267,19 @@ input {
 .btn.on {
   background: var(--accent-weak);
   color: var(--accent-text);
-  box-shadow: inset 0 0 0 1px rgba(0, 113, 227, 0.18);
+  box-shadow: inset 0 0 0 1px var(--accent-ring);
 }
 .savebadge {
   font-size: var(--fs-sm);
   padding: 3px 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   font-weight: 600;
 }
 .savebadge.saved {
-  color: #167c40; /* WCAG AA 5.26（旧#1a8f4aは4.14でAA割れ） */
+  color: var(--success-text); /* WCAG AA 5.2 */
 }
 .savebadge.dirty {
-  color: #b25000;
+  color: var(--warn-strong);
 }
 
 .body {
@@ -238,7 +306,7 @@ input {
   margin: 18px 0 8px;
   font-size: var(--fs-xs);
   text-transform: uppercase;
-  color: var(--faint);
+  color: var(--muted);
   letter-spacing: 0.07em;
   font-weight: 600;
 }
@@ -274,9 +342,9 @@ input {
 .field select,
 .field textarea {
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 6px 9px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   transition:
     border-color 0.15s ease,
@@ -287,7 +355,7 @@ input {
   border-radius: 999px;
   padding: 3px 11px;
   cursor: pointer;
-  background: #fff;
+  background: var(--surface);
   color: var(--muted);
   font-size: var(--fs-sm);
   transition:
@@ -302,7 +370,7 @@ input {
   background: var(--accent-weak);
   border-color: transparent;
   color: var(--accent-text);
-  box-shadow: inset 0 0 0 1px rgba(0, 113, 227, 0.18);
+  box-shadow: inset 0 0 0 1px var(--accent-ring);
   font-weight: 500;
 }
 .stat {
@@ -341,7 +409,7 @@ input {
   min-width: 0;
   padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
   border: 1px solid var(--panel-border);
   box-shadow: var(--shadow-sm);
 }
@@ -372,7 +440,7 @@ input {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--faint);
+  color: var(--muted);
   font-size: var(--fs-sm);
   line-height: 1;
   cursor: pointer;
@@ -394,14 +462,14 @@ input {
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
-  background: #1e293b;
-  color: #e2e8f0;
-  border-radius: 8px;
+  background: var(--surface-dark-2);
+  color: var(--on-dark);
+  border-radius: var(--radius-sm);
   padding: 5px 10px;
   display: flex;
   gap: 8px;
   align-items: center;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-float);
   /* left:50% だと縮小幅がコンテナの半分に制限され、ラベルが縦に折り返すため */
   width: max-content;
   max-width: calc(100% - 16px);
@@ -438,8 +506,8 @@ input {
 .onboard-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 200;
-  background: rgba(15, 23, 42, 0.38);
+  z-index: var(--z-dialog);
+  background: var(--scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -448,8 +516,8 @@ input {
 }
 .onboard-card {
   width: min(440px, 94vw);
-  background: #fff;
-  border-radius: 18px;
+  background: var(--surface);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
   padding: 26px 26px 20px;
 }
@@ -461,14 +529,14 @@ input {
   letter-spacing: -0.02em;
 }
 .onboard-brand .brand-mark line {
-  stroke: #c7d2fe;
+  stroke: var(--accent-border);
   stroke-width: 1.6;
 }
 .onboard-brand .brand-mark circle {
   fill: var(--accent);
 }
 .onboard-brand .brand-mark circle:nth-of-type(2) {
-  fill: #7c3aed;
+  fill: var(--brand-violet);
 }
 .onboard-lead {
   margin: 14px 0 18px;
@@ -482,7 +550,7 @@ input {
 .onboard-label {
   font-size: var(--fs-xs);
   font-weight: 700;
-  color: var(--faint);
+  color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -494,7 +562,7 @@ input {
 .onboard-input {
   flex: 1;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 8px 11px;
   font-size: var(--fs-base);
 }
@@ -513,7 +581,7 @@ input {
   gap: 8px;
   padding: 14px;
   background: var(--bg);
-  border-radius: 12px;
+  border-radius: var(--radius);
   font-size: var(--fs-md);
   color: var(--ink);
 }
@@ -541,4 +609,16 @@ input {
 .onboard-skip:hover {
   color: var(--ink);
   text-decoration: underline;
+}
+
+/* OS の「視差効果を減らす」設定ではアニメーション/遷移を実質無効にする（部品ごとの reduced-motion 規則はそのまま併用） */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

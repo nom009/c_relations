@@ -27,8 +27,8 @@
   height: 20px;
   line-height: 1;
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: #fff;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   color: var(--ink);
   cursor: pointer;
   padding: 0;
@@ -49,7 +49,7 @@
   font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: var(--faint);
+  color: var(--muted);
   cursor: pointer;
 }
 .details-toggle:hover {
@@ -70,7 +70,7 @@
   max-height: 220px;
   overflow: auto;
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 3px 0;
 }
 .wbs-tree-row {
@@ -151,7 +151,7 @@
 .filter-hint {
   margin-top: 3px;
   font-size: var(--fs-xs);
-  color: var(--faint);
+  color: var(--muted);
 }
 .filter-label-row {
   display: flex;
@@ -177,7 +177,7 @@
   max-height: 168px;
   overflow: auto;
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 3px 0;
   margin-top: 4px;
 }
@@ -235,7 +235,7 @@
   display: block;
   width: 100%;
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 7px 10px;
   font-size: var(--fs-md);
   margin-bottom: 10px;
@@ -244,7 +244,7 @@
   max-height: min(52dvh, 480px);
   overflow: auto;
   border: 1px solid var(--panel-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .wbs-names-row {
   display: grid;
@@ -252,7 +252,7 @@
   align-items: center;
   gap: 8px;
   padding: 4px 8px;
-  border-bottom: 1px solid #f1f4f8;
+  border-bottom: 1px solid var(--divider);
   font-size: var(--fs-md);
 }
 .wbs-names-row:last-child {
@@ -268,7 +268,7 @@
   width: 100%;
   min-width: 0;
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 5px 8px;
   font-size: var(--fs-md);
 }
@@ -279,16 +279,16 @@
   display: inline-block;
   margin-left: 6px;
   padding: 0 5px;
-  border-radius: 4px;
-  background: #fff4e5;
-  color: #8a5a14;
+  border-radius: var(--radius-xs);
+  background: var(--warn-soft);
+  color: var(--warn-text);
   font-family: inherit;
   font-size: var(--fs-xs);
 }
 .wbs-names-del {
   border: 0;
   background: transparent;
-  color: #b24b57;
+  color: var(--danger-text);
   font-size: var(--fs-sm);
   cursor: pointer;
   white-space: nowrap;
@@ -313,7 +313,7 @@
   font-size: var(--fs-sm);
   padding: 3px 6px;
   border: 1px solid var(--panel-border);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
 }
 .sv-list {
   margin-top: 4px;
@@ -327,16 +327,16 @@
 }
 .sv-item .sv-star {
   cursor: pointer;
-  color: #cbd5e1;
+  color: var(--neutral-weak);
   font-size: var(--fs-md);
   line-height: 1;
   flex: 0 0 auto;
 }
 .sv-item .sv-star:hover {
-  color: #f59e0b;
+  color: var(--warn-bright);
 }
 .sv-item .sv-star.on {
-  color: #f59e0b;
+  color: var(--warn-bright);
 }
 .sv-item .name {
   flex: 1;
@@ -358,7 +358,7 @@
   width: 26px;
   height: 26px;
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--ctl-bg);
   color: var(--muted);
   font-size: var(--fs-sm);
@@ -368,14 +368,14 @@
 .wd-btn.on {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-solid);
 }
 .wd-btn.weekend:not(.on) {
   color: var(--danger);
 }
 .wd-btn.weekend.on {
-  background: #059669;
-  border-color: #059669;
+  background: var(--success);
+  border-color: var(--success);
 }
 
 /* 依存追加コンボボックス（§2.9 第二経路・GUI接続） */
@@ -388,7 +388,7 @@
   font-size: var(--fs-sm);
   padding: 3px 6px;
   border: 1px solid var(--panel-border);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
 }
 .depadder-list {
   position: absolute;
@@ -397,10 +397,10 @@
   right: 0;
   top: 100%;
   margin-top: 2px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-pop);
   max-height: 220px;
   overflow: auto;
 }
@@ -408,7 +408,7 @@
   padding: 4px 8px;
   font-size: var(--fs-sm);
   cursor: pointer;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--divider);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -449,7 +449,7 @@
   margin: 0;
   padding: 8px 12px 8px 28px;
   border: 1px solid var(--panel-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   font-size: var(--fs-md);
   line-height: 1.7;
@@ -472,7 +472,7 @@
 .csv-merge-summary > div {
   padding: 8px 10px;
   border: 1px solid var(--panel-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   text-align: center;
 }
 .csv-merge-summary dt {
@@ -499,9 +499,9 @@
   margin: 0 0 12px;
   padding: 10px 12px;
   border: 1px solid var(--danger-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--danger-weak);
-  color: #991b1b;
+  color: var(--danger-text);
   font-size: var(--fs-md);
 }
 .dialog-body .csv-merge-warn p {
@@ -523,7 +523,7 @@
   margin: 0 0 16px;
   padding: 8px 12px;
   border: 1px solid var(--panel-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: var(--fs-md);
 }
 .mspdi-check > summary,
@@ -532,14 +532,14 @@
   font-weight: 600;
 }
 .mspdi-check.is-ok {
-  border-color: #86efac;
-  background: #f0fdf4;
-  color: #166534;
+  border-color: var(--success-border);
+  background: var(--success-weak);
+  color: var(--success-text);
 }
 .mspdi-check.is-warn {
-  border-color: #fcd34d;
-  background: #fffbeb;
-  color: #92400e;
+  border-color: var(--warn-border);
+  background: var(--warn-soft);
+  color: var(--warn-text);
 }
 .dialog-body .mspdi-check p {
   margin: 6px 0 0;
@@ -553,13 +553,13 @@
   padding-left: 20px;
 }
 .mspdi-notes li.is-warn {
-  color: #92400e;
+  color: var(--warn-text);
 }
 .mspdi-disc {
   margin: 0 0 16px;
   padding: 8px 12px 10px;
   border: 1px solid var(--panel-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .mspdi-disc legend {
   padding: 0 4px;
@@ -590,7 +590,7 @@
   width: 150px;
   padding: 4px 8px;
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: #fff;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   font-size: var(--fs-md);
 }
