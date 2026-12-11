@@ -33,7 +33,7 @@ import {
 import { toRFNodes, toRFEdges, type RFNodeData } from '../adapters/reactflow';
 import { dagreLayout, layoutSized } from '../layout/dagreCore';
 import { useApp, explainReject, nameOf, selectGraphLayout, selectReadOnly } from '../store/store';
-import { useCpm, useVisibleGraph } from '../store/hooks';
+import { useVisibleGraph } from '../store/hooks';
 import { nodeTypes } from './nodes';
 import { CircuitConnectionLine, edgeTypes } from './circuitFx';
 import { isShortcutBlocked } from './keyboard';
@@ -333,7 +333,7 @@ export function CanvasArea() {
   const rfHasSelection = useRef(false);
 
   // 表示パイプライン（CPM 注入済み・モジュールキャッシュで左パネルと共有、§2.6/§9.2）。
-  const cpm = useCpm();
+  const cpHighlight = useApp((s) => s.cpHighlight);
   const derived = useVisibleGraph();
   const lastDerived = useRef(derived);
   lastDerived.current = derived;
@@ -953,9 +953,9 @@ export function CanvasArea() {
           zoomable
           nodeColor={(nd) => {
             const n = (nd.data as RFNodeData)?.n;
-            // 俯瞰でもクリティカルパスを一目化（§2.10/§2.11）: CPタスク/CPを含む集約は赤系。
-            if (n?.kind === 'task' && cpm.criticalTasks.has(n.id)) return '#ef4444';
-            if (n?.kind === 'aggregate') return n.hasCritical ? '#f87171' : '#94a3b8';
+            // CP 強調トグル ON の時だけ、CPタスク/CPを含む集約を赤系にする（本体カードと揃える）。
+            if (n?.kind === 'task' && n.critical) return '#ef4444';
+            if (n?.kind === 'aggregate') return cpHighlight && n.hasCritical ? '#f87171' : '#94a3b8';
             const disc =
               n?.kind === 'task' ? (n as { task: { discipline: Discipline } }).task.discipline : 'OTHER';
             return DISC_COLOR[disc] || '#64748b';

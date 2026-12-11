@@ -99,6 +99,14 @@ test("4,000デモ生成→ISOLATEフィルタで可視数が大幅に減る（§
   await expect(firstCard).toBeVisible();
   await expect(firstCard).toHaveText(/\d/); // WBSプレフィックス（数字を含む）
 
+  // 集約カードの赤枠は「クリティカルパス」ボタン ON の時だけ。CP バッジ（含む）は常時表示。
+  await expect(page.locator(".agg-card .agg-cp").first()).toBeVisible();
+  await expect(page.locator(".agg-card.has-cp")).toHaveCount(0);
+  await page.getByTestId("cp-toggle").click();
+  await expect(page.locator(".agg-card.has-cp").first()).toBeVisible();
+  await page.getByTestId("cp-toggle").click();
+  await expect(page.locator(".agg-card.has-cp")).toHaveCount(0);
+
   // ISOLATE + 担当1部署でフィルタ
   const visible = await page.evaluate(() => {
     const app = (window as any).__APP;

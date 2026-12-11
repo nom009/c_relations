@@ -135,6 +135,8 @@ function dominantDiscipline(d: VisibleAggregateNode['disc']): 'E' | 'P' | 'C' | 
 export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps) {
   const n = (data as { n: VisibleAggregateNode }).n;
   const wbsName = useApp((s) => wbsNameOf(n.prefix, s.project.wbsNames)); // WBS 名称（無ければ ''）
+  // 赤枠は CP 強調トグル ON の時だけ。CP バッジは"含む"というデータなので常時表示。
+  const cpEmphasis = useApp((s) => s.cpHighlight) && n.hasCritical;
   const total = n.count || 1;
   const expand = () => useApp.getState().expandAggregate(id);
   const dom = dominantDiscipline(n.disc);
@@ -169,7 +171,7 @@ export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps
   // 俯瞰でも「どのWBS群がどの工種主体か・規模はどれか」が読める（§0.3-2 即時把握）。
   return (
     <div
-      className={'agg-card' + (n.dim ? ' dim' : '') + (n.hasCritical ? ' has-cp' : '')}
+      className={'agg-card' + (n.dim ? ' dim' : '') + (cpEmphasis ? ' has-cp' : '')}
       onDoubleClick={expand}
       title={`WBS ${n.prefix}${wbsName ? ' ' + wbsName : ''}：${n.count}タスク・主体${dom}・進捗${n.avgProgress}%（ダブルクリック/E で展開）`}
     >
