@@ -4,11 +4,11 @@ import {
   buildMspdiImport,
   checkMspdiDates,
   mspdiDefaultOptions,
-  shortDate,
   type Discipline,
   type MspdiImportResult,
   type MspdiParsed,
 } from "../../domain";
+import { shortDate } from "../../domain/insights";
 import { Dialog } from "./Dialog";
 
 const MAX_SHOWN = 10;
