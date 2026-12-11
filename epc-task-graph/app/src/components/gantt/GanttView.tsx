@@ -132,6 +132,7 @@ export function GanttView({ active }: { active: boolean }) {
   const dataDate = useApp((s) => s.project.dataDate);
   const wbsNames = useApp((s) => s.project.wbsNames);
   const selection = useApp((s) => s.selection);
+  const cpHighlight = useApp((s) => s.cpHighlight);
   const [manualDayWidth, setManualDayWidth] = useState<number | null>(null); // null=自動フィット
   const [showDeps, setShowDeps] = useState(true); // 依存矢印の表示トグル
   const [baselinePref, setBaselinePref] = useState<boolean | null>(null); // null=ベースラインがあれば表示
@@ -267,10 +268,10 @@ export function GanttView({ active }: { active: boolean }) {
       const y2 = st + ROW_HEIGHT / 2;
       const ex = Math.max(x1 + 7, x2 - 7); // 一旦右へ出っ張ってから縦移動（重なり回避）
       const path = `M ${x1} ${y1} L ${ex} ${y1} L ${ex} ${y2} L ${x2} ${y2}`;
-      out.push({ d: path, crit: cpm.criticalEdges.has(dep.id) });
+      out.push({ d: path, crit: cpHighlight && cpm.criticalEdges.has(dep.id) });
     }
     return out;
-  }, [showDeps, virtualItems, rows, dependencies, cpm, dayWidth, originOff]);
+  }, [showDeps, virtualItems, rows, dependencies, cpm, dayWidth, originOff, cpHighlight]);
 
   return (
     <div className="ganttview">
@@ -285,10 +286,12 @@ export function GanttView({ active }: { active: boolean }) {
               {DISC_LABEL[d]}
             </span>
           ))}
-          <span className="lg">
-            <i className="sw crit" />
-            クリティカル
-          </span>
+          {cpHighlight ? (
+            <span className="lg">
+              <i className="sw crit" />
+              クリティカルなタスク
+            </span>
+          ) : null}
           <span className="lg">
             <i className="sw done" />
             完了
@@ -344,7 +347,7 @@ export function GanttView({ active }: { active: boolean }) {
           </button>
           <button
             className={'btn' + (manualDayWidth == null ? ' on' : '')}
-            title="表示中のタスク期間に自動フィット"
+            title="表示中のタスクの日程に合わせて自動調整"
             data-testid="gantt-fit"
             onClick={() => setManualDayWidth(null)}
           >
@@ -515,6 +518,7 @@ export function GanttView({ active }: { active: boolean }) {
                   selected={r.id === selId}
                   odd={vi.index % 2 === 1}
                   showBaseline={showBaseline}
+                  cpHighlight={cpHighlight}
                   wbsTitle={r.kind === 'wbs' ? wbsLabel(r.wbsPrefix || '', wbsNames) : ''}
                   onSelect={() => select(r)}
                 />
@@ -537,6 +541,7 @@ function GanttBar({
   selected,
   odd,
   showBaseline,
+  cpHighlight,
   wbsTitle,
   onSelect,
 }: {
@@ -549,6 +554,7 @@ function GanttBar({
   selected: boolean;
   odd: boolean;
   showBaseline: boolean;
+  cpHighlight: boolean;
   wbsTitle: string;
   onSelect: () => void;
 }) {
@@ -574,6 +580,8 @@ function GanttBar({
     ef = cpm.ef;
     critical = cpm.isCritical;
   }
+  // 赤の強調は CP ハイライトのトグルに従う（データとしての critical は tooltip 等で維持）。
+  const emphasize = critical && cpHighlight;
   // 完了＝実績で固定（くすませる）／着手済み＝進捗を塗る。
   const done = !!task && cpm?.state === 'done';
   const started = !!task && cpm?.state === 'started';
@@ -616,7 +624,7 @@ function GanttBar({
   if (task && task.isMilestone) {
     return rowEl(
       <div
-        className={'gantt-ms' + (done ? ' done' : '') + (critical ? ' crit' : '')}
+        className={'gantt-ms' + (done ? ' done' : '') + (emphasize ? ' crit' : '')}
         style={{ left: x }}
         title={cpm ? barTitle(task, cpm) : task.name}
       />,
@@ -628,20 +636,20 @@ function GanttBar({
     ? Math.max(3, (ef - es + (drag.cur - baseDur)) * dayWidth) // プレビューは暦日近似で伸縮
     : Math.max(3, (ef - es) * dayWidth);
   // WBSサマリは CSS の中立色（括弧形）。タスクは工種色・クリティカルは赤。
-  const color = isWbs ? undefined : critical ? 'var(--crit)' : DISC_COLOR[task?.discipline ?? 'OTHER'] || DISC_COLOR.OTHER;
+  const color = isWbs ? undefined : emphasize ? 'var(--crit)' : DISC_COLOR[task?.discipline ?? 'OTHER'] || DISC_COLOR.OTHER;
   const progress = task ? task.progress : 0;
   const title =
     task && cpm
       ? barTitle(task, cpm)
       : `WBS ${wbsTitle || row.wbsPrefix}: ${dateRange(row.esMin ?? addCalendarDays(dataDate, es), row.efMax ?? addCalendarDays(dataDate, ef - 1))}` +
-        (critical ? '\nクリティカルパスを含む' : '');
+        (critical ? '\nクリティカルなタスクを含む' : '');
 
   return rowEl(
     <div
       className={
         'gantt-bar' +
         (isWbs ? ' summary' : '') +
-        (critical ? ' crit' : '') +
+        (emphasize ? ' crit' : '') +
         (done ? ' done' : '') +
         (started ? ' started' : '') +
         (drag ? ' dragging' : '')

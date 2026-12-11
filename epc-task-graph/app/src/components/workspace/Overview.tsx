@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useApp, selectReadOnly } from "../../store/store";
 import { useCpm } from "../../store/hooks";
 import {
@@ -19,6 +19,7 @@ import {
   type Task,
 } from "../../domain";
 import { Icon } from "./Icon";
+import { Dialog } from "./Dialog";
 import { API_MODE } from "../../storage/mode";
 import { varianceClass, varianceLabel } from "../scheduleFormat";
 
@@ -35,6 +36,8 @@ export function Overview({
     deps = useApp((s) => s.dependencies),
     project = useApp((s) => s.project),
     readOnly = useApp(selectReadOnly);
+  // 基準日の更新は履歴（元に戻す）の対象外なので、実行前に確認する。
+  const [confirmDataDate, setConfirmDataDate] = useState(false);
   const cpm = useCpm();
   const today = todayIso();
   const data = useMemo(
@@ -133,7 +136,7 @@ export function Overview({
           <Icon name="graph" size={36} />
         </span>
         <h2>最初のタスクから、工程をつなげよう。</h2>
-        <p>タスクを追加し、先行・後続の関係をつなぐと工程が見えてきます。</p>
+        <p>タスクを追加し、先行・後続の依存関係をつなぐと工程が見えてきます。</p>
         <button className="btn primary" onClick={onCreate}>
           <Icon name="plus" />
           タスクを追加
@@ -186,12 +189,41 @@ export function Overview({
           {!readOnly && (
             <button
               className="btn primary"
-              onClick={() => useApp.getState().setDataDate(today)}
+              onClick={() => setConfirmDataDate(true)}
             >
               基準日を今日に更新
             </button>
           )}
         </div>
+      )}
+      {confirmDataDate && (
+        <Dialog
+          title="基準日を更新しますか？"
+          onClose={() => setConfirmDataDate(false)}
+        >
+          <div className="dialog-body">
+            <p>
+              基準日（進捗の締め日）を {shortDate(project.dataDate)} → {shortDate(today)}{" "}
+              に更新します。着手済みの残作業は新しい基準日から再計算されます。
+            </p>
+            <p>この操作は「元に戻す」の対象外です。</p>
+          </div>
+          <div className="dialog-footer">
+            <button className="btn" onClick={() => setConfirmDataDate(false)}>
+              キャンセル
+            </button>
+            <button
+              className="btn primary"
+              data-autofocus
+              onClick={() => {
+                useApp.getState().setDataDate(today);
+                setConfirmDataDate(false);
+              }}
+            >
+              更新する
+            </button>
+          </div>
+        </Dialog>
       )}
       <section className="metrics" aria-label="プロジェクト指標">
         <div className="metric">
@@ -237,7 +269,7 @@ export function Overview({
         </button>
         <button className="metric metric-action" onClick={showCritical}>
           <div className="metric-label">
-            未完了の重要工程
+            未完了のクリティカルなタスク
             <Icon name="graph" />
           </div>
           <div className="metric-value">
@@ -507,7 +539,7 @@ export function Overview({
             ))}
             {!data.critical.length && (
               <p className="quiet-empty">
-                未完了のクリティカルタスクはありません。
+                未完了のクリティカルなタスクはありません。
               </p>
             )}
           </div>
@@ -611,7 +643,7 @@ export function Overview({
               </div>
             )}
           <div className="section-foot">
-            基準日 {project.dataDate} の工程計算
+            基準日 {shortDate(project.dataDate)} の工程計算
           </div>
         </section>
       </div>

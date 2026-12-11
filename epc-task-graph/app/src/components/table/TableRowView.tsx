@@ -361,6 +361,7 @@ function TableRowViewImpl({
   const isWbs = row.kind === 'wbs';
   const task = row.task;
   const wbsName = useApp((s) => (isWbs ? wbsNameOf(row.wbsPrefix || '', s.project.wbsNames) : ''));
+  const cpHighlight = useApp((s) => s.cpHighlight);
 
   const cell = (col: TableColumnKey) => {
     const meta = COLUMN_META[col];
@@ -413,7 +414,7 @@ function TableRowViewImpl({
             ) : null}
             <span className="wbs-count">（{row.memberCount}）</span>
             {row.hasMilestone ? <span className="ms-flag" title="マイルストーンを含む">◆</span> : null}
-            {row.hasCritical ? <span className="cp-flag" title="CPを含む">▲</span> : null}
+            {row.hasCritical ? <span className="cp-flag" title="クリティカルなタスクを含む">▲</span> : null}
           </span>
         );
       } else if (task) {
@@ -479,7 +480,7 @@ function TableRowViewImpl({
           );
           break;
         case 'critical':
-          content = cpm && cpm.isCritical ? <span className="cp-mark" title="クリティカル">◆</span> : null;
+          content = cpm && cpm.isCritical ? <span className="cp-mark" title="クリティカルなタスク">◆</span> : null;
           break;
         case 'actualStart':
         case 'actualFinish': {
@@ -539,7 +540,7 @@ function TableRowViewImpl({
         (selected ? ' sel' : '') +
         (row.dim ? ' dim' : '') +
         (row.outside ? ' outside' : '') +
-        (!isWbs && cpm && cpm.isCritical ? ' crit' : '')
+        (cpHighlight && !isWbs && cpm && cpm.isCritical ? ' crit' : '')
       }
       style={{ transform: `translateY(${top}px)`, height: ROW_HEIGHT }}
       data-id={row.id}

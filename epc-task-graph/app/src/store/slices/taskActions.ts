@@ -110,6 +110,7 @@ export function taskActions(set: AppSet, get: AppGet): TaskActions {
     deleteTasks: (ids) => {
       if (readOnlyBlocked()) return;
       const idset = new Set(ids);
+      const removed = get().tasks.filter((t) => idset.has(t.id)).length;
       set((s) => {
         s.tasks = s.tasks.filter((t) => !idset.has(t.id));
         // 付随する依存も削除として記録する（DB 側に連鎖削除はない）。
@@ -131,9 +132,9 @@ export function taskActions(set: AppSet, get: AppGet): TaskActions {
           };
       });
       scheduleSave();
-      if (ids.length > 1)
-        get().showToast(
-          ids.length + "件削除しました（元に戻す で復元できます）",
+      if (removed > 0)
+        get().showUndoToast(
+          removed === 1 ? "タスクを削除しました" : removed + "件削除しました",
         );
     },
     addDependencyChecked: (source, target) => {
@@ -363,7 +364,10 @@ export function taskActions(set: AppSet, get: AppGet): TaskActions {
         }
       });
       scheduleSave();
-      get().showToast(`ベースラインをクリアしました（${count}件）`);
+      const msg = `ベースラインをクリアしました（${count}件）`;
+      // 0 件のときは履歴が増えないので「元に戻す」は出さない。
+      if (count > 0) get().showUndoToast(msg);
+      else get().showToast(msg);
     },
 
     // ---- Undo / Redo（zundo temporal 経由。戻した行もダーティ扱い、§2.3）----

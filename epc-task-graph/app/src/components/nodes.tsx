@@ -146,7 +146,7 @@ export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps
 
   if (n.continuation) {
     return (
-      <div className="agg-card continuation" title="フォーカス深さの先で折り畳み内へ続く経路（§2.9）">
+      <div className="agg-card continuation" title="フォーカス深さの先で折り畳み内へ続く経路">
         <Handle type="target" position={Position.Left} />
         <div className="agg-head" style={{ background: '#64748b' }}>
           <span className="agg-prefix">⋯ {n.prefix}</span>
@@ -183,7 +183,7 @@ export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps
         ) : null}
         <span className="agg-count">{n.count}</span>
         {n.hasMilestone ? <span className="agg-ms" title="マイルストーンを含む">◆</span> : null}
-        {n.hasCritical ? <span className="agg-cp" title="内部にクリティカルタスクあり">CP</span> : null}
+        {n.hasCritical ? <span className="agg-cp" title="クリティカルなタスクを含む">CP</span> : null}
       </div>
       <div className="agg-body">
         <div className="agg-bars">

@@ -202,14 +202,9 @@ function ActionsMenu({
               {item("ベースラインを保存（現在の計画）", () =>
                 useApp.getState().setBaseline(),
               )}
-              {item("ベースラインをクリア", () => {
-                if (
-                  confirm(
-                    "全タスクのベースラインをクリアしますか？（元に戻すで復元できます）",
-                  )
-                )
-                  useApp.getState().clearBaseline();
-              })}
+              {item("ベースラインをクリア", () =>
+                useApp.getState().clearBaseline(),
+              )}
             </>
           ) : null}
           <div className="menu-sep" />
@@ -226,7 +221,7 @@ function ActionsMenu({
               })
             : null}
           <div className="menu-sep" />
-          {item("4,000ノード生成（デモ）", () =>
+          {item("4,000件のタスクを生成（デモ）", () =>
             useApp.getState().generateDemo(),
           )}
         </div>
@@ -315,7 +310,7 @@ export function Header({
         app().loadDoc(doc);
         app().layoutAll();
         app().showToast(
-          `CSVを取り込みました（${doc.tasks.length}タスク・${doc.dependencies.length}依存）` +
+          `CSVを取り込みました（${doc.tasks.length}タスク・${doc.dependencies.length}件の依存関係）` +
             (r.warnings.length ? `／注意 ${r.warnings.length} 件` : ""),
         );
         if (r.warnings.length)
@@ -384,7 +379,7 @@ export function Header({
     useApp
       .getState()
       .showToast(
-        `CSVで更新しました（追加 ${s.added}・更新 ${s.updated}・削除 ${s.removed}／依存 追加 ${s.depsAdded}・削除 ${s.depsRemoved}）` +
+        `CSVで更新しました（追加 ${s.added}・更新 ${s.updated}・削除 ${s.removed}／依存関係 追加 ${s.depsAdded}・削除 ${s.depsRemoved}）` +
           (imported.warnings.length ? `／注意 ${imported.warnings.length} 件` : ""),
       );
     if (imported.warnings.length)
@@ -453,7 +448,7 @@ export function Header({
     app().loadDoc(doc);
     app().layoutAll(); // 位置(0,0)を左→右DAGへ整列
     app().showToast(
-      `MS Project XMLを取り込みました（${doc.tasks.length}タスク・${doc.dependencies.length}依存）`,
+      `MS Project XMLを取り込みました（${doc.tasks.length}タスク・${doc.dependencies.length}件の依存関係）`,
     );
   };
 
@@ -516,16 +511,16 @@ export function Header({
         aria-label="元に戻す"
       >
         <span aria-hidden="true">↶</span>
-        <span className="header-undo-label">戻す</span>
+        <span className="header-undo-label">元に戻す</span>
       </button>
       <button
         className="btn header-undo"
         disabled={!canRedo || readOnly}
         onClick={() => useApp.getState().redo()}
         title={`やり直す（${modShiftKey("Z")}）`}
-        aria-label="進む（やり直す）"
+        aria-label="やり直す"
       >
-        <span className="header-undo-label">進む</span>
+        <span className="header-undo-label">やり直す</span>
         <span aria-hidden="true">↷</span>
       </button>
       {API_MODE && readOnly ? (

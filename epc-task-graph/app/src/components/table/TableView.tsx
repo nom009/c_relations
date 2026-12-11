@@ -311,6 +311,7 @@ export function TableView({ active }: { active: boolean }) {
                     'th tcell-' + c + (meta.align ? ' align-' + meta.align : '') + (meta.sortable ? ' sortable' : '')
                   }
                   style={{ width: meta.width }}
+                  title={meta.title}
                   onClick={
                     meta.sortable
                       ? (e) => useApp.getState().toggleTableSort(c as Exclude<TableColumnKey, 'deps'>, e.shiftKey)

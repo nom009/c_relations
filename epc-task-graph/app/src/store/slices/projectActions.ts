@@ -18,6 +18,7 @@ import { runFullLayout } from "../../layout/layout";
 import { getRepository } from "../../storage/DexieRepository";
 import { API_MODE } from "../../storage/mode";
 import { clearAppLocalStorage, getRepo, setCurrentProjectId } from "../persistence";
+import { bumpHistoryEpoch } from "../historyEpoch";
 import {
   bumpSaveGeneration,
   clearSaveTimer,
@@ -100,6 +101,7 @@ export function projectActions(set: AppSet, get: AppGet): ProjectActions {
         s.conflict = null;
       });
       useApp.temporal.getState().clear(); // 新ドキュメントは履歴を持ち越さない
+      bumpHistoryEpoch();
       // loadDoc は「全量差替え」（デモ生成・インポート等）。差分ではなく全量 saveGraph で
       // 永続化する。persist:false（起動時ハイドレート・切替/複製/復元の自前保存）では保存しない。
       if (hasPendingFullSave())
@@ -130,7 +132,7 @@ export function projectActions(set: AppSet, get: AppGet): ProjectActions {
       )
         .then((posMap) => {
           get().applyPositions(posMap);
-          get().showToast("全体整列が完了しました（左→右 DAGレイアウト）");
+          get().showToast("全体整列が完了しました（左から右へ並べました）");
           get().runners.fitView?.();
         })
         .catch(() => get().showToast("全体整列に失敗しました", true));

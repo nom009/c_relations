@@ -7,12 +7,17 @@ import { LS_GRAPH_LAYOUT, LS_ME, writePref } from "../prefs";
 import type { AppGet, AppSet, AppState } from "../storeTypes";
 import { noSelection } from "../storeUtils";
 
+const TOAST_MS = 5200;
+const UNDO_TOAST_MS = 6500; // 「元に戻す」を押す猶予として少し長め
+
 type UiActions = Pick<
   AppState,
   | "setRunner"
   | "fit"
   | "setMe"
   | "showToast"
+  | "showUndoToast"
+  | "dismissToast"
   | "setGraphLayout"
   | "relayout"
   | "setFilterPanelOpen"
@@ -25,6 +30,15 @@ type UiActions = Pick<
 >;
 
 export function uiActions(set: AppSet, get: AppGet): UiActions {
+  const pushToast = (msg: string, err: boolean, undo: boolean) => {
+    const id = newId();
+    set((s) => {
+      // 「元に戻す」は直前の操作だけを戻すため、古い undo 付きトーストは最新のものに置き換える。
+      if (undo) s.toast = s.toast.filter((t) => !t.undo);
+      s.toast.push({ id, msg, err, undo });
+    });
+    setTimeout(() => get().dismissToast(id), undo ? UNDO_TOAST_MS : TOAST_MS);
+  };
   return {
     setRunner: (name, fn) =>
       set((s) => {
@@ -42,19 +56,12 @@ export function uiActions(set: AppSet, get: AppGet): UiActions {
       });
     },
 
-    showToast: (msg, err = false) => {
-      const id = newId();
+    showToast: (msg, err = false) => pushToast(msg, err, false),
+    showUndoToast: (msg) => pushToast(msg, false, true),
+    dismissToast: (id) =>
       set((s) => {
-        s.toast.push({ id, msg, err });
-      });
-      setTimeout(
-        () =>
-          set((s) => {
-            s.toast = s.toast.filter((t) => t.id !== id);
-          }),
-        5200,
-      );
-    },
+        s.toast = s.toast.filter((t) => t.id !== id);
+      }),
 
     // ---- 表示状態（Undo対象外）----
     setGraphLayout: (v) => {
@@ -122,7 +129,7 @@ export function uiActions(set: AppSet, get: AppGet): UiActions {
       });
       get().showToast(
         on
-          ? "つなぐモード: 始点→終点の順にクリック（もう一度で切断・Escで終了）"
+          ? "つなぐモード: 始点→終点の順にクリック（もう一度で切る・Escで終了）"
           : "つなぐモードを終了しました",
       );
     },
@@ -130,7 +137,7 @@ export function uiActions(set: AppSet, get: AppGet): UiActions {
       const s = get();
       if (!s.connectMode) return;
       if (id.startsWith("wbs::")) {
-        s.showToast("集約ノードは接続できません。展開してから", true);
+        s.showToast("集約カードには依存関係をつなげません。展開してから操作してください", true);
         return;
       }
       const src = s.connectSource;
@@ -155,10 +162,10 @@ export function uiActions(set: AppSet, get: AppGet): UiActions {
       );
       if (existing) {
         s.deleteDeps([existing.id]);
-        s.showToast("依存を切断しました（元に戻す で復元できます）");
+        s.showUndoToast("依存関係を切りました");
       } else {
         if (s.addDependencyChecked(src, id))
-          s.showToast("依存を接続しました");
+          s.showToast("依存関係をつなぎました");
       }
       // 始点は保持＝A→B, A→C と連続で繋げる。
     },

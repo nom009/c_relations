@@ -83,7 +83,7 @@ export function Onboarding() {
 
         <div className="onboard-guide">
           <div>
-            <span className="onboard-badge">絞る</span>「自分のタスク」「CPのみ」やWBSツリーで見たい範囲へ
+            <span className="onboard-badge">絞る</span>「自分のタスク」「クリティカルパスだけ」やWBSツリーで見たい範囲へ
           </div>
           <div>
             <span className="onboard-badge">見る</span>グラフ（G）／テーブル（T）／ガント（Y）を切り替え

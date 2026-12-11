@@ -56,7 +56,7 @@ function describeFilter(
     parts.push(
       `期間: ${f.dateRange.from ? shortDate(f.dateRange.from) : ""}〜${f.dateRange.to ? shortDate(f.dateRange.to) : ""}`,
     );
-  if (typeof f.floatMaxDays === "number") parts.push(`余裕${f.floatMaxDays}日以下`);
+  if (typeof f.floatMaxDays === "number") parts.push(`余裕日数${f.floatMaxDays}日以下`);
   if (f.overdueOnly) parts.push("期限超過");
   if (f.slippedOnly) parts.push("ベースライン比遅れ");
   if (f.readyOnly) parts.push("着手可能");
@@ -101,7 +101,7 @@ function FilterBanner() {
         </span>
       ) : null}
       {active ? (
-        <span className="fb-mode" role="group" aria-label="絞り込み外のノードの扱い">
+        <span className="fb-mode" role="group" aria-label="絞り込み外のカードの扱い">
           <button
             type="button"
             className={"fb-mode-btn" + (viewSpec.displayMode === "ISOLATE" ? " on" : "")}
@@ -172,7 +172,7 @@ function HelpButton() {
           <h4>まず絞る → それから見る</h4>
           <p className="help-lead">
             4,000件を一度に見るのは非現実的です。
-            <b>担当・WBS・CPで絞ってから</b>依存関係／ガントチャート
+            <b>担当・WBS・クリティカルパスで絞ってから</b>依存関係／ガントチャート
             ／タスク一覧で確認するのが実運用の基本です。
           </p>
           <div className="help-sec">絞り込み（左パネル）</div>
@@ -181,7 +181,7 @@ function HelpButton() {
               <b>自分のタスク</b> … 自分の部署だけ抽出
             </li>
             <li>
-              <b>CPのみ</b> … 遅れると全体が遅れる背骨だけ
+              <b>クリティカルパスだけ</b> … 遅れると全体が遅れる背骨だけ
             </li>
             <li>
               <b>WBSツリー</b> … WBS（枝）をクリックでその範囲だけ
@@ -193,10 +193,10 @@ function HelpButton() {
           <div className="help-sec">3つのビュー</div>
           <ul>
             <li>
-              <b>依存関係（G）</b> … タスクのつながりを編集。ハンドルからドラッグで接続
+              <b>依存関係（G）</b> … タスクの依存関係を編集。ハンドルからドラッグでつなぐ
             </li>
             <li>
-              <b>ガントチャート（Y）</b> … 時間軸。バー右端ドラッグで工期変更
+              <b>ガントチャート（Y）</b> … 時間軸。バー右端ドラッグで所要日数を変更
             </li>
             <li>
               <b>タスク一覧（T）</b> … 一覧・並べ替え・一括編集
@@ -223,8 +223,8 @@ function HelpButton() {
               <kbd>E</kbd> 集約を展開 ／ <kbd>[</kbd> <kbd>]</kbd> ハイライトの世代を増減
             </li>
             <li>
-              <kbd>Delete</kbd> 削除 ／ <kbd>{MOD_LABEL}</kbd>+<kbd>Z</kbd> 取り消し
-              ／ <kbd>{MOD_LABEL}</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> やり直し
+              <kbd>Delete</kbd> 削除 ／ <kbd>{MOD_LABEL}</kbd>+<kbd>Z</kbd> 元に戻す
+              ／ <kbd>{MOD_LABEL}</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> やり直す
             </li>
           </ul>
           <div className="help-sec">進捗と基準日</div>
@@ -272,7 +272,7 @@ function Tab({
       data-testid={"viewtab-" + view}
       onClick={() => !disabled && useApp.getState().setActiveView(view)}
       title={
-        disabled ? "Phase 3 で提供予定" : hint ? `${label}（${hint}）` : label
+        disabled ? "近日提供予定" : hint ? `${label}（${hint}）` : label
       }
     >
       {label}
@@ -359,7 +359,7 @@ export function ViewShell({ actions }: { actions?: ReactNode } = {}) {
             className={"btn critical-toggle" + (critical ? " on" : "")}
             aria-pressed={critical}
             aria-label="クリティカルパス"
-            title="クリティカルパスを強調"
+            title="クリティカルパスを強調（グラフ・表・ガント）"
             data-testid="cp-toggle"
             onClick={() => useApp.getState().toggleCpHighlight()}
           >

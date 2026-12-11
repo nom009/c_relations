@@ -34,7 +34,7 @@ export function ColumnMenu() {
                 checked={columns.includes(k)}
                 onChange={() => useApp.getState().toggleTableColumn(k)}
               />
-              {COLUMN_META[k].label}
+              {COLUMN_META[k].title ?? COLUMN_META[k].label}
             </label>
           ))}
         </div>

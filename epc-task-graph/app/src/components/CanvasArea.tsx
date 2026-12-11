@@ -37,26 +37,27 @@ import { useCpm, useVisibleGraph } from '../store/hooks';
 import { nodeTypes } from './nodes';
 import { CircuitConnectionLine, edgeTypes } from './circuitFx';
 import { isShortcutBlocked } from './keyboard';
+import { motionMs } from './motion';
 import { LS_GRAPH_TIPS_HIDDEN, readPref, writePref } from '../store/prefs';
 
 // React Flow 標準UI（コントロール/ミニマップ/支援技術向け説明）の日本語化。参照を固定するためモジュール定数。
 const DIRECTION_LABEL: Record<string, string> = { up: '上', down: '下', left: '左', right: '右' };
 const RF_ARIA_LABELS: Partial<AriaLabelConfig> = {
   'node.a11yDescription.default':
-    'Enter または Space でタスクを選択。Delete で削除、Escape で取り消し。',
+    'Enter または Space でタスクを選択。Delete で削除、Escape でキャンセル。',
   'node.a11yDescription.keyboardDisabled':
-    'Enter または Space でタスクを選択し、矢印キーで移動。Delete で削除、Escape で取り消し。',
+    'Enter または Space でタスクを選択し、矢印キーで移動。Delete で削除、Escape でキャンセル。',
   'node.a11yDescription.ariaLiveMessage': ({ direction, x, y }) =>
     `選択したタスクを${DIRECTION_LABEL[direction] ?? direction}へ移動しました。新しい位置 x: ${x}, y: ${y}`,
   'edge.a11yDescription.default':
-    'Enter または Space で依存関係を選択。Delete で削除、Escape で取り消し。',
+    'Enter または Space で依存関係を選択。Delete で削除、Escape でキャンセル。',
   'controls.ariaLabel': '表示操作',
   'controls.zoomIn.ariaLabel': '拡大',
   'controls.zoomOut.ariaLabel': '縮小',
   'controls.fitView.ariaLabel': '全体を表示',
   'controls.interactive.ariaLabel': '編集ロックの切替',
   'minimap.ariaLabel': 'ミニマップ',
-  'handle.ariaLabel': '接続ハンドル',
+  'handle.ariaLabel': '依存関係をつなぐハンドル',
 };
 
 // 俯瞰グリッド整列（§2.10/デザイン刷新）: 表示がすべて集約ノード（＝WBS群の俯瞰）のとき、
@@ -86,7 +87,7 @@ const READABLE_ZOOM = 0.6; // LOD (<0.4) より上で文字が読める倍率
 const FIT_MAX_ZOOM = 1; // 少数ノードでも等倍より拡大しない
 const FIT_PAD = 40;
 const TOP_OVERLAY = 56; // ConnectBar 等の上部オーバーレイ分
-const CANVAS_TIPS = '空白をダブルクリックで作成 · ハンドルをドラッグで接続 · キー操作は「？ 使い方」';
+const CANVAS_TIPS = '空白をダブルクリックで作成 · ハンドルをドラッグで依存関係をつなぐ · キー操作は「？ 使い方」';
 const KEEP_PAD = 24; // 隠れた選択タスクを戻すときの縁からの余白
 // [start, start+size] が [min, max] からはみ出していれば、余白 pad を付けて収める移動量（収まらなければ始端を合わせる）。
 function shiftInto(start: number, size: number, min: number, max: number, pad: number): number {
@@ -214,7 +215,7 @@ function ConnectBar({ overLimit }: { overLimit?: boolean }) {
         className={'btn' + (connectMode ? ' on' : '')}
         data-testid="connect-toggle"
         onClick={() => useApp.getState().toggleConnectMode()}
-        title="クリックで依存をつなぐ/切る（トラックパッド向け）"
+        title="クリックで依存関係をつなぐ/切る（トラックパッド向け）"
       >
         🔗 つなぐ
       </button>
@@ -224,7 +225,7 @@ function ConnectBar({ overLimit }: { overLimit?: boolean }) {
           className={'btn' + (layoutMode === 'auto' ? ' on' : '')}
           aria-pressed={layoutMode === 'auto'}
           data-testid="layout-auto"
-          title={`自動＝表示中のノードだけを見やすく並べ直す（保存位置は変えない）。表示 ${AUTO_LAYOUT_MAX} 件まで`}
+          title={`自動＝表示中のカードだけを見やすく並べ直す（保存位置は変えない）。表示 ${AUTO_LAYOUT_MAX} 件まで`}
           onClick={() => useApp.getState().setGraphLayout('auto')}
         >
           自動
@@ -263,7 +264,7 @@ function ConnectBar({ overLimit }: { overLimit?: boolean }) {
         <span className="connect-hint" data-testid="connect-hint">
           {connectSource ? (
             <>
-              <b>{srcName}</b> から → <b>終点をクリック</b>（既に繋がっていれば切断）
+              <b>{srcName}</b> から → <b>終点をクリック</b>（既に依存関係があれば切る）
             </>
           ) : (
             <>始点のタスクをクリック</>
@@ -281,7 +282,7 @@ function ManyNodesBanner({ count, onDismiss }: { count: number; onDismiss: () =>
   return (
     <div className="many-nodes-banner" data-testid="many-nodes-banner" role="status">
       <span>
-        表示ノードが <b>{count}</b> 件あります。見やすくするには：
+        表示中のカードが <b>{count}</b> 件あります。見やすくするには：
       </span>
       {canGroup ? (
         <button
@@ -483,11 +484,12 @@ export function CanvasArea() {
     (duration = 500) => {
       const v = autoView.current;
       const el = areaRef.current;
+      const ms = motionMs(duration);
       const b = v.auto ? v.bounds : v.packed || v.overLimit ? null : boundsOf(v.nodes);
       const cw = el?.clientWidth ?? 0;
       const ch = el?.clientHeight ?? 0;
       if (!el || !b || cw < 200 || ch < 200) {
-        rf.fitView({ duration, padding: 0.22 });
+        rf.fitView({ duration: ms, padding: 0.22 });
         return;
       }
       const W = Math.max(1, b.maxX - b.minX);
@@ -497,7 +499,7 @@ export function CanvasArea() {
       const zoom = Math.min(FIT_MAX_ZOOM, Math.max(READABLE_ZOOM, Math.min(availW / W, availH / H)));
       const x = FIT_PAD + Math.max(0, (availW - W * zoom) / 2) - b.minX * zoom;
       const y = FIT_PAD + TOP_OVERLAY + Math.max(0, (availH - H * zoom) / 2) - b.minY * zoom;
-      rf.setViewport({ x, y, zoom }, { duration });
+      rf.setViewport({ x, y, zoom }, { duration: ms });
     },
     [rf],
   );
@@ -510,7 +512,7 @@ export function CanvasArea() {
     // 0 件での fitView は React Flow が次にノードが出るまで保留し、後の自動配置の表示位置を上書きするため呼ばない。
     if (autoView.current.auto || autoView.current.overLimit || autoView.current.count === 0) return;
     const id = setTimeout(() => {
-      if (useApp.getState().viewSpec.focus) rf.fitView({ duration: 500, padding: 0.22 });
+      if (useApp.getState().viewSpec.focus) rf.fitView({ duration: motionMs(500), padding: 0.22 });
       else fitReadable();
     }, 90);
     return () => clearTimeout(id);
@@ -587,7 +589,7 @@ export function CanvasArea() {
       const { x, y, zoom } = rf.getViewport();
       const dx = shiftInto(rn.position.x * zoom + x, (rn.measured?.width ?? 186) * zoom, 0, v.width, KEEP_PAD);
       const dy = shiftInto(rn.position.y * zoom + y, (rn.measured?.height ?? 80) * zoom, 0, v.height, KEEP_PAD);
-      if (dx || dy) rf.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: 200 });
+      if (dx || dy) rf.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: motionMs(200) });
     },
     [rf, visibleArea],
   );
@@ -619,7 +621,7 @@ export function CanvasArea() {
       useApp
         .getState()
         .showToast(
-          `この操作で${derived.stats.visible}ノードが表示されます。フィルタか下位WBS展開を推奨（性能保証外）`,
+          `この操作で${derived.stats.visible}件のカードが表示されます。絞り込むか、WBSでまとめてから表示してください（動作が重くなることがあります）`,
           true,
         );
     } else if (derived.stats.visible <= 1500) warned.current = false;
@@ -679,7 +681,7 @@ export function CanvasArea() {
     const s = useApp.getState();
     if (tgt.startsWith('wbs::')) {
       s.expandAggregate(tgt);
-      s.showToast('集約ノードを展開しました。実タスクへ接続してください（実エッジは実タスク間のみ）');
+      s.showToast('集約カードを展開しました。タスク同士で依存関係をつないでください（集約カードには依存関係をつなげません）');
       return;
     }
     const chk = canConnect(src, tgt, s.dependencies);
@@ -736,7 +738,7 @@ export function CanvasArea() {
   // runners 登録（ツールバー/キーボードから呼ぶ）
   useEffect(() => {
     const s = useApp.getState();
-    s.setRunner('fitView', () => rf.fitView({ duration: 400, padding: 0.2 }));
+    s.setRunner('fitView', () => rf.fitView({ duration: motionMs(400), padding: 0.2 }));
     s.setRunner('createAtCenter', () => {
       const pos = rf.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
       useApp.getState().addTask({ position: pos });
@@ -760,8 +762,8 @@ export function CanvasArea() {
       if (v && v.width >= 120 && v.width < full - 1) {
         const x = v.width / 2 - (pos.x + w / 2) * zoom;
         const y = v.height / 2 - (pos.y + h / 2) * zoom;
-        rf.setViewport({ x, y, zoom }, { duration: 400 });
-      } else rf.setCenter(pos.x + w / 2, pos.y + h / 2, { zoom, duration: 400 });
+        rf.setViewport({ x, y, zoom }, { duration: motionMs(400) });
+      } else rf.setCenter(pos.x + w / 2, pos.y + h / 2, { zoom, duration: motionMs(400) });
     });
     s.setRunner('layoutVisible', () => {
       const der = lastDerived.current;
@@ -783,8 +785,8 @@ export function CanvasArea() {
         }
       }
       st.applyPositions(updates);
-      setTimeout(() => rf.fitView({ duration: 400, padding: 0.2 }), 30);
-      st.showToast('表示中サブグラフを整列しました（' + der.visibleNodes.length + 'ノード）');
+      setTimeout(() => rf.fitView({ duration: motionMs(400), padding: 0.2 }), 30);
+      st.showToast('表示中のカードを整列しました（' + der.visibleNodes.length + '件）');
     });
   }, [rf, visibleArea]);
 
@@ -843,7 +845,7 @@ export function CanvasArea() {
         case 'f':
         case 'F':
           e.preventDefault();
-          rf.fitView({ duration: 400, padding: 0.2 });
+          rf.fitView({ duration: motionMs(400), padding: 0.2 });
           break;
         case '1':
           s.setExpandLevel(1);

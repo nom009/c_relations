@@ -26,6 +26,7 @@ import {
   readPref,
 } from "./prefs";
 import type { AppState } from "./storeTypes";
+import { bumpHistoryEpoch } from "./historyEpoch";
 import { emptyDirty, noSelection } from "./storeUtils";
 import { displayActions } from "./slices/displayActions";
 import { projectActions } from "./slices/projectActions";
@@ -123,6 +124,8 @@ export const useApp = create<AppState>()(
         project: state.project,
       }),
       limit: 100,
+      // 新しい編集が履歴に積まれた（トーストの「元に戻す」の対象が変わった）ことを知らせる。
+      onSave: () => bumpHistoryEpoch(),
       // 差分保存（§2.3）: 参照が変わったキーだけを、その「変更前の値」で保存する。
       // immer の構造共有により未変更 Task/Dep オブジェクトは参照共有され、メモリ膨張しない。
       diff: (pastState, currentState) => {

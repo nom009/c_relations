@@ -14,7 +14,7 @@ test("操作マニュアル: 「？使い方」で開閉し、実運用ワーク
   const pop = page.getByTestId("help-pop");
   await expect(pop).toBeVisible();
   await expect(pop).toContainText("まず絞る");
-  await expect(pop).toContainText("CPのみ");
+  await expect(pop).toContainText("クリティカルパスだけ");
   await expect(pop).toContainText("ビュー切替");
 
   // Esc で閉じる。

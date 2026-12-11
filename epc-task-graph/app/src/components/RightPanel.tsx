@@ -17,7 +17,6 @@ import {
 } from "../domain";
 import { shortDate } from "../domain/insights";
 import { Icon } from "./workspace/Icon";
-import { Dialog } from "./workspace/Dialog";
 import { dateRange, varianceClass, varianceLabel } from "./scheduleFormat";
 
 // 実績日の入力（空にするとクリア）。入力途中（badInput）は確定しない。
@@ -284,9 +283,8 @@ export function RightPanel() {
     cpm = useCpm(),
     assigneeOptions = useAssigneeOptions();
   const [tab, setTab] = useState<"details" | "relations" | "schedule">(
-      "details",
-    ),
-    [confirmDelete, setConfirmDelete] = useState(false);
+    "details",
+  );
   if (!task) return null;
   const upd = (patch: Partial<Task>) =>
       useApp.getState().updateTask(task.id, patch),
@@ -346,12 +344,10 @@ export function RightPanel() {
         <button
           className="icon-button"
           aria-label="依存関係を削除"
-          title="接続を削除（取り消し可能）"
+          title="依存関係を削除"
           onClick={() => {
             useApp.getState().deleteDeps([d.id]);
-            useApp
-              .getState()
-              .showToast("接続を削除しました。取り消しで戻せます");
+            useApp.getState().showUndoToast("依存関係を削除しました");
           }}
         >
           <Icon name="close" size={15} />
@@ -382,7 +378,7 @@ export function RightPanel() {
         {(
           [
             ["details", "基本情報"],
-            ["relations", `つながり ${preds.length + succs.length}`],
+            ["relations", `依存関係 ${preds.length + succs.length}`],
             ["schedule", "日程"],
           ] as const
         ).map(([id, label]) => (
@@ -557,7 +553,7 @@ export function RightPanel() {
               このタスクの前後を見る
             </button>
             <p className="inspector-help">
-              接続を追加すると日程が再計算されます。循環する依存関係は作成できません。
+              依存関係を追加すると日程が再計算されます。循環する依存関係は作成できません。
             </p>
           </>
         )}
@@ -707,42 +703,12 @@ export function RightPanel() {
         <button
           type="button"
           className="btn danger delete-task"
-          onClick={() => setConfirmDelete(true)}
+          onClick={() => useApp.getState().deleteTasks([task.id])}
         >
           <Icon name="trash" size={14} />
           タスクを削除
         </button>
       </footer>
-      {confirmDelete && (
-        <Dialog
-          title="タスクを削除しますか？"
-          onClose={() => setConfirmDelete(false)}
-        >
-          <div className="dialog-body">
-            <p>
-              「{task.name}
-              」と、接続されている依存関係を削除します。取り消しで元に戻せます。
-            </p>
-          </div>
-          <div className="dialog-footer">
-            <button className="btn" onClick={() => setConfirmDelete(false)}>
-              キャンセル
-            </button>
-            <button
-              className="btn danger"
-              onClick={() => {
-                useApp.getState().deleteTasks([task.id]);
-                useApp
-                  .getState()
-                  .showToast("タスクを削除しました。取り消しで戻せます");
-                setConfirmDelete(false);
-              }}
-            >
-              削除する
-            </button>
-          </div>
-        </Dialog>
-      )}
     </div>
   );
 }

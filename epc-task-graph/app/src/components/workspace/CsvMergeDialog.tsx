@@ -62,7 +62,7 @@ export function CsvMergeDialog({
         ) : null}
         {s.removed ? (
           <div className="csv-merge-warn" role="alert">
-            <p>CSVに無い次の {s.removed} 件のタスクと、その依存関係は削除されます（「戻す」で取り消せます）。</p>
+            <p>CSVに無い次の {s.removed} 件のタスクと、その依存関係は削除されます（「元に戻す」で元に戻せます）。</p>
             <ul>
               {shown.map((t) => (
                 <li key={t.id}>

@@ -57,7 +57,7 @@ test("CSP の下でも起動・表示切替・レイアウト計算が違反な�
     app.setSelection({ taskId: t.id });
   });
   await page.getByRole("tab", { name: "日程", exact: true }).click();
-  await page.getByRole("tab", { name: /つながり/ }).click();
+  await page.getByRole("tab", { name: /依存関係/ }).click();
   await page.waitForTimeout(500);
 
   expect(await page.evaluate(() => (window as any).__cspViolations)).toEqual([]);

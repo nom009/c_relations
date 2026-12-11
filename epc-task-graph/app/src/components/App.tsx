@@ -1,7 +1,9 @@
 import { TaskDialog } from "./workspace/TaskDialog";
 import { SettingsDialog } from "./workspace/SettingsDialog";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { useStore } from "zustand";
 import { useApp, selectReadOnly } from "../store/store";
+import { getHistoryEpoch, subscribeHistoryEpoch } from "../store/historyEpoch";
 import { API_MODE, DEMO_MODE } from "../storage/mode";
 import type { ActiveView } from "../domain";
 import { Header } from "./Header";
@@ -33,6 +35,29 @@ const MembersDialog = API_MODE
 // アイドル時に先読みしておく。
 const loadViewShell = () => import("./ViewShell");
 const ViewShell = lazy(() => loadViewShell().then((m) => ({ default: m.ViewShell })));
+
+// トーストの「元に戻す」は、表示した時点の直前の操作だけを戻す。その後に別の編集・元に戻す/やり直すが
+// あればボタンを消す（押した時に後の操作の方を戻してしまわないように）。
+function ToastUndoButton({ id }: { id: string }) {
+  const [mark] = useState(getHistoryEpoch);
+  const epoch = useSyncExternalStore(subscribeHistoryEpoch, getHistoryEpoch);
+  const canUndo = useStore(useApp.temporal, (s) => s.pastStates.length > 0);
+  if (epoch !== mark || !canUndo) return null;
+  return (
+    <button
+      type="button"
+      className="btn toast-action"
+      data-testid="toast-undo"
+      onClick={() => {
+        const s = useApp.getState();
+        s.dismissToast(id);
+        s.undo();
+      }}
+    >
+      元に戻す
+    </button>
+  );
+}
 
 export function App() {
   const [overview, setOverview] = useState(true),
@@ -430,8 +455,12 @@ export function App() {
       </main>
       <div className="toasts" role="status" aria-live="polite">
         {toast.map((t) => (
-          <div key={t.id} className={"toast" + (t.err ? " err" : "")}>
-            {t.msg}
+          <div
+            key={t.id}
+            className={"toast" + (t.err ? " err" : "") + (t.undo ? " has-action" : "")}
+          >
+            <span>{t.msg}</span>
+            {t.undo ? <ToastUndoButton id={t.id} /> : null}
           </div>
         ))}
       </div>

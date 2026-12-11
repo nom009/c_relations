@@ -4,6 +4,7 @@ import {
   buildMspdiImport,
   checkMspdiDates,
   mspdiDefaultOptions,
+  shortDate,
   type Discipline,
   type MspdiImportResult,
   type MspdiParsed,
@@ -61,7 +62,7 @@ export function MspdiImportDialog({
             <dd>{s.milestones}</dd>
           </div>
           <div>
-            <dt>依存</dt>
+            <dt>依存関係</dt>
             <dd data-testid="mspdi-import-deps">{result.dependencies.length}</dd>
           </div>
           <div>
@@ -70,8 +71,8 @@ export function MspdiImportDialog({
           </div>
         </dl>
         <p className="csv-merge-deps">
-          {s.start && s.finish ? `期間 ${s.start} 〜 ${s.finish}・` : ""}
-          依存の内訳 FS {s.links.FS}・SS {s.links.SS}・FF {s.links.FF}・SF {s.links.SF}（元のリンク {s.sourceLinks}）
+          {s.start && s.finish ? `日程 ${shortDate(s.start)} 〜 ${shortDate(s.finish)}・` : ""}
+          依存関係の内訳 FS {s.links.FS}・SS {s.links.SS}・FF {s.links.FF}・SF {s.links.SF}（元の依存関係 {s.sourceLinks}）
           <br />
           カレンダー「{cal.name}」稼働 {cal.workingDays.map((d) => DOW[d]).join("")}・休日 {cal.holidays.length}日
         </p>
@@ -101,7 +102,7 @@ export function MspdiImportDialog({
                   {check.mismatches.map((m, i) => (
                     <li key={i}>
                       {m.wbs ? `${m.wbs} ` : ""}
-                      {m.name}: MS {m.msStart}〜{m.msFinish ?? m.msStart} → {m.appStart}〜{m.appFinish}
+                      {m.name}: MS {shortDate(m.msStart)}〜{shortDate(m.msFinish ?? m.msStart)} → {shortDate(m.appStart)}〜{shortDate(m.appFinish)}
                     </li>
                   ))}
                 </ul>
@@ -122,7 +123,7 @@ export function MspdiImportDialog({
               value={opts.dataDate}
               onChange={(e) => setOpts((o) => ({ ...o, dataDate: e.target.value }))}
             />
-            {parsed.startDate ? <small>MS Project の開始日は {parsed.startDate}</small> : null}
+            {parsed.startDate ? <small>MS Project の開始日は {shortDate(parsed.startDate)}</small> : null}
           </label>
           <label className="form-field">
             担当者に使う項目

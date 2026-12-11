@@ -15,6 +15,7 @@ export const ROW_HEIGHT = 44; // 固定行高（§12.3.3。ガント左右ペイ
 
 export interface ColumnMeta {
   label: string;
+  title?: string; // 幅の都合で label を略しているときの正式名（見出しのツールチップと列メニューに使う）
   width: number;
   align?: 'left' | 'right' | 'center';
   sortable: boolean;
@@ -36,7 +37,7 @@ export const COLUMN_META: Record<TableColumnKey, ColumnMeta> = {
   ls: { label: '最遅開始', width: 104, align: 'center', sortable: true, numeric: true },
   lf: { label: '最遅終了', width: 104, align: 'center', sortable: true, numeric: true },
   totalFloat: { label: '余裕日数', width: 90, align: 'right', sortable: true, numeric: true },
-  critical: { label: 'CP', width: 44, align: 'center', sortable: true },
+  critical: { label: 'CP', title: 'クリティカルパス', width: 44, align: 'center', sortable: true },
   actualStart: { label: '実績開始', width: 112, align: 'center', sortable: true },
   actualFinish: { label: '実績完了', width: 112, align: 'center', sortable: true },
   variance: { label: '差異(日)', width: 80, align: 'right', sortable: true, numeric: true },

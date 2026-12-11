@@ -24,7 +24,7 @@ test("依存: 右パネルの検索コンボで後続を追加→×で削除", a
   const before = await depsLen(page);
 
   // 後続アダーで「DEP先B」を検索してクリック → A→B の依存が1本増える。
-  await page.getByRole("tab", { name: /つながり/ }).click();
+  await page.getByRole("tab", { name: /依存関係/ }).click();
   await page.getByPlaceholder("後続を追加（名前 / WBSで検索）").fill("DEP先B");
   await page.locator(".depadder-item", { hasText: "DEP先B" }).first().click();
   await expect.poll(async () => await depsLen(page)).toBe(before + 1);
@@ -63,7 +63,7 @@ test("依存: 循環になる接続はコンボから追加できない（拒否
     return [a.id, b.id];
   });
   const before = await depsLen(page);
-  await page.getByRole("tab", { name: /つながり/ }).click();
+  await page.getByRole("tab", { name: /依存関係/ }).click();
   await page.getByPlaceholder("後続を追加（名前 / WBSで検索）").fill("CYCA");
   await page.locator(".depadder-item", { hasText: "CYCA" }).first().click();
   // 循環拒否なので本数は変わらない。
@@ -96,7 +96,7 @@ test("依存タイプ: FS→SS 変更で後続の ES が再計算される（Pha
   await expect(page.getByTestId("cpm-es")).toHaveAttribute("data-offset", "4");
 
   // 右パネルの依存タイプ select を SS に変更 → B.ES = ES_A = +0d に再計算。
-  await page.getByRole("tab", { name: /つながり/ }).click();
+  await page.getByRole("tab", { name: /依存関係/ }).click();
   await page
     .locator(".relation-item", { hasText: "PA" })
     .locator(".deptype")

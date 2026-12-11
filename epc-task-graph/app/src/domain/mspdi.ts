@@ -978,20 +978,20 @@ export function buildMspdiImport(parsed: MspdiParsed, options: MspdiImportOption
   for (const d of dependencies) links[d.type]++;
 
   if (convertedLag) info.push(`ラグ ${convertedLag}件を暦日に換算しました（MS Project と同じ日付になるよう前後の日付から算出）`);
-  if (msWithDur) info.push(`期間付きマイルストーン ${msWithDur}件を0日にしました（後続のラグで日付を補正）`);
+  if (msWithDur) info.push(`所要日数付きマイルストーン ${msWithDur}件を0日にしました（後続のラグで日付を補正）`);
   if (summaryLinks)
-    info.push(`要約タスクに張られた依存 ${summaryLinks}件を配下の作業タスクへ展開しました（${expDeps.length}本）`);
-  if (merged) info.push(`同じタスク間の重複する依存 ${merged}件を1本にまとめました`);
+    info.push(`要約タスクに張られた依存関係 ${summaryLinks}件を配下のタスクへ展開しました（${expDeps.length}件）`);
+  if (merged) info.push(`同じタスク間の重複する依存関係 ${merged}件を1件にまとめました`);
   const DOW = '日月火水木金土';
   info.push(
     `カレンダー「${parsed.calendar.name}」: 稼働 ${parsed.calendar.workingDays.map((d) => DOW[d]).join('')}・休日 ${parsed.calendar.holidays.length}日`,
   );
   if (!parsed.hasCalendars) info.push('カレンダーが無いファイルのため、ラグは元の日数のまま取り込みます');
-  if (dropped) warnings.push(`先行タスクが見つからないリンク ${dropped}件は取り込みません`);
-  if (tooMany) warnings.push(`要約タスク同士のリンク ${tooMany}件は展開数が多すぎるため取り込みません`);
-  if (cycleDropped) warnings.push(`要約タスクの展開で循環になる依存 ${cycleDropped}本を除きました`);
-  if (fracDur) warnings.push(`1日未満の端数がある所要 ${fracDur}件を日単位に丸めました`);
-  if (elapsedDur) warnings.push(`経過日数（暦日）指定の所要 ${elapsedDur}件を稼働日に換算しました`);
+  if (dropped) warnings.push(`先行タスクが見つからない依存関係 ${dropped}件は取り込みません`);
+  if (tooMany) warnings.push(`要約タスク同士の依存関係 ${tooMany}件は展開数が多すぎるため取り込みません`);
+  if (cycleDropped) warnings.push(`要約タスクの展開で循環になる依存関係 ${cycleDropped}件を除きました`);
+  if (fracDur) warnings.push(`1日未満の端数がある所要日数 ${fracDur}件を日単位に丸めました`);
+  if (elapsedDur) warnings.push(`経過日数（暦日）指定の所要日数 ${elapsedDur}件を稼働日に換算しました`);
   if (fracLag) warnings.push(`1日未満の端数があるラグ ${fracLag}件を日単位に丸めました`);
   if (approxLag) warnings.push(`日付で合わせられない稼働日ラグ ${approxLag}件を週の稼働日数で暦日に近似しました`);
   if (approxConstraint) warnings.push(`「指定日に開始/終了」制約 ${approxConstraint}件を「以降に開始/までに終了」にしました`);

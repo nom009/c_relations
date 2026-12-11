@@ -4,6 +4,7 @@
 // ============================================================================
 import { nowISO, type ProjectMeta } from "../domain";
 import { scheduleSave } from "./persistenceRuntime";
+import { bumpHistoryEpoch } from "./historyEpoch";
 import { useApp } from "./store";
 import { readOnlyBlocked } from "./storeUtils";
 
@@ -13,6 +14,7 @@ export function restoreHistory(direction: "undo" | "redo"): void {
   const beforeTasks = new Map(before.tasks.map((t) => [t.id, t]));
   const beforeDeps = new Map(before.dependencies.map((d) => [d.id, d]));
   useApp.temporal.getState()[direction]();
+  bumpHistoryEpoch();
   // 変わった行だけをダーティにする（immer の構造共有により未変更行は同一参照）。
   // 参照比較は draft ではなく確定済み状態で行う。
   const after = useApp.getState();

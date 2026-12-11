@@ -47,7 +47,7 @@ export function validateSemantics(doc: unknown): ValidateResult {
   const pairSeen = new Set<string>();
   deps.forEach((d, i) => {
     const k = key(d.predecessorId) + '>' + key(d.successorId);
-    if (pairSeen.has(k)) errors.push(`dependencies[${i}] 重複エッジ`);
+    if (pairSeen.has(k)) errors.push(`dependencies[${i}] 依存関係の重複`);
     pairSeen.add(k);
   });
 

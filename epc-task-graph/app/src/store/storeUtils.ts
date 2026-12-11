@@ -93,16 +93,16 @@ export function explainReject(
   s: AppState,
 ): string {
   if (chk.reason === "self") return "自己ループは作成できません";
-  if (chk.reason === "duplicate") return "同じ依存が既に存在します";
+  if (chk.reason === "duplicate") return "同じ依存関係が既に存在します";
   if (chk.reason === "cycle") {
     const names = (chk.path || []).map((id) => nameOfState(s, id));
     const shown =
       names.length > 6
         ? [...names.slice(0, 3), "…", ...names.slice(-2)]
         : names;
-    return "循環依存になるため接続できません（" + shown.join(" → ") + "）";
+    return "循環する依存関係になるため、つなげません（" + shown.join(" → ") + "）";
   }
-  return "接続できません";
+  return "依存関係をつなげません";
 }
 
 export function nameOf(id: string): string {

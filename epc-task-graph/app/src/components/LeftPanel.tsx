@@ -456,8 +456,8 @@ const QUICK_PRESET_CHIPS: {
   },
   {
     id: "lowFloat",
-    label: "余裕5日以内",
-    title: "余裕日数が5日以内の未完了タスク（クリティカルパスも強調）",
+    label: "余裕日数5日以下",
+    title: "余裕日数が5日以下の未完了タスク（クリティカルパスも強調）",
     isOn: (f) => f.floatMaxDays === 5,
   },
   {
@@ -523,9 +523,9 @@ export function LeftPanel() {
           className={"btn" + (viewSpec.filter.criticalOnly ? " on" : "")}
           aria-pressed={!!viewSpec.filter.criticalOnly}
           onClick={() => useApp.getState().quickCriticalOnly()}
-          title="クリティカルパス上のタスクだけを抽出（§2.8）"
+          title="クリティカルパス上のタスクだけを表示"
         >
-          CPのみ
+          クリティカルパスだけ
         </button>
         <button
           className={"btn" + (filter.milestonesOnly ? " on" : "")}
@@ -717,7 +717,7 @@ export function LeftPanel() {
           <option value="">余裕日数：すべて</option>
           {floatOptions.map((n) => (
             <option key={n} value={n}>
-              余裕 {n} 日以下
+              余裕日数 {n} 日以下
             </option>
           ))}
         </select>
@@ -737,7 +737,7 @@ export function LeftPanel() {
       <AssigneeFilter />
       <div className="row">
         <button className="btn" onClick={() => useApp.getState().clearFilter()}>
-          フィルタ解除
+          絞り込みを解除
         </button>
         {filtering ? (
           <span className="stat" aria-live="polite">
@@ -767,7 +767,7 @@ export function LeftPanel() {
             style={{ width: "100%", padding: "4px 6px" }}
           />
 
-          <h3>詳細フィルタ</h3>
+          <h3>詳細な絞り込み</h3>
           <div className="field">
             <label>WBSプレフィックス（カンマ区切りで複数）</label>
             <WbsPrefixInput />
@@ -815,10 +815,10 @@ export function LeftPanel() {
             全タスク: <b>{stats.total}</b>
           </div>
           <div className="stat" data-testid="visible-count">
-            表示ノード: <b>{stats.visible}</b>（集約 {stats.aggregates}）
+            表示中のカード: <b>{stats.visible}</b>（集約 {stats.aggregates}）
           </div>
           <div className="stat">
-            表示エッジ: <b>{stats.edges}</b>
+            表示中の依存関係: <b>{stats.edges}</b>
           </div>
           <div className="stat">
             マッチ: <b>{stats.matched}</b>

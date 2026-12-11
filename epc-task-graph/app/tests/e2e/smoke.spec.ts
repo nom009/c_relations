@@ -116,13 +116,13 @@ test("4,000デモ生成→ISOLATEフィルタで可視数が大幅に減る（§
   await expect
     .poll(async () => {
       const txt = await page.getByTestId("visible-count").innerText();
-      const m = txt.match(/表示ノード:\s*(\d+)/);
+      const m = txt.match(/表示中のカード:\s*(\d+)/);
       return m ? Number(m[1]) : -1;
     })
     .toBeLessThan(2000);
 });
 
-test("CPのみ表示で背骨チェーンが抽出される（§9.2 / PR4）", async ({ page }) => {
+test("クリティカルパスだけ表示で背骨チェーンが抽出される（§9.2 / PR4）", async ({ page }) => {
   await page.goto("/");
   await openEditor(page);
   await page.waitForFunction(() => !!(window as any).__APP);
@@ -157,14 +157,14 @@ test("CPのみ表示で背骨チェーンが抽出される（§9.2 / PR4）", a
   // 全4タスクが揃うのを待つ
   await expect.poll(async () => (await counts(page)).tasks).toBe(4);
 
-  // 「CPのみ」ビュー適用 → 背骨（A,B,D）の3ノードだけが表示される
-  await page.getByRole("button", { name: "CPのみ" }).click();
+  // 「クリティカルパスだけ」ビュー適用 → 背骨（A,B,D）の3カードだけが表示される
+  await page.getByRole("button", { name: "クリティカルパスだけ" }).click();
   // 統計は「詳細設定」に折り畳まれているため開く。
   await page.getByTestId("details-toggle").click();
   await expect
     .poll(async () => {
       const txt = await page.getByTestId("visible-count").innerText();
-      const m = txt.match(/表示ノード:\s*(\d+)/);
+      const m = txt.match(/表示中のカード:\s*(\d+)/);
       return m ? Number(m[1]) : -1;
     })
     .toBe(3);

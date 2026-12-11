@@ -24,7 +24,7 @@ export function TaskDialog({
   return (
     <Dialog
       title="タスクを追加"
-      subtitle="工程を登録して、前後のつながりをつくります。"
+      subtitle="工程を登録して、前後の依存関係をつくります。"
       onClose={onClose}
     >
       <form

@@ -257,7 +257,7 @@ test("タスクの追加と詳細パネル", async ({ page }) => {
   await page.waitForTimeout(700);
   await shot(page, "inspector");
 
-  await inspector.getByRole("tab", { name: /^つながり/ }).click();
+  await inspector.getByRole("tab", { name: /^依存関係/ }).click();
   await shotOf(inspector, "inspector-relations");
   await inspector.getByRole("tab", { name: "日程", exact: true }).click();
   await shotOf(inspector, "inspector-schedule");
@@ -271,6 +271,8 @@ test("ガントチャート", async ({ page }) => {
   await expect
     .poll(async () => await page.locator(".gantt-bar").count())
     .toBeGreaterThan(10);
+  // クリティカルの赤強調は「クリティカルパス」ボタンが ON のときだけ出る（マニュアルでは赤を見せる）。
+  await page.getByTestId("cp-toggle").click();
   await shot(page, "gantt");
 });
 

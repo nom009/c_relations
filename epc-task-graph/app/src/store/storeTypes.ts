@@ -32,6 +32,7 @@ export interface ToastItem {
   id: string;
   msg: string;
   err: boolean;
+  undo?: boolean; // true: 「元に戻す」ボタン付き（元に戻せる操作の完了通知）
 }
 
 export interface DirtyState {
@@ -123,6 +124,9 @@ export interface AppState {
   fit: (delay?: number) => void;
   setMe: (me: string) => void;
   showToast: (msg: string, err?: boolean) => void;
+  // 元に戻せる操作（削除など）の完了通知。「元に戻す」ボタン付きで長めに表示する（同時に出るのは最新の 1 件だけ）。
+  showUndoToast: (msg: string) => void;
+  dismissToast: (id: string) => void;
   setGraphLayout: (v: GraphLayoutMode) => void; // 配置モードを選ぶ（記憶し、自動配置を再計算）
   relayout: () => void; // 自動配置をやり直す
   setFilterPanelOpen: (open: boolean) => void;
