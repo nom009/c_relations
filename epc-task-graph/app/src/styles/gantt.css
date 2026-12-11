@@ -376,6 +376,43 @@
   border-radius: 1px;
   transform: rotate(45deg);
 }
+/* コンパクト（行高 28px）: バーを行の中央（依存線の y=14px）に置き、ベースラインはその下に収める */
+.density-compact .gantt-bar {
+  top: 8px;
+  height: 12px;
+}
+.density-compact .gantt-bar.summary {
+  top: 10px;
+  height: 4px;
+}
+.density-compact .gantt-bar.summary::before,
+.density-compact .gantt-bar.summary::after {
+  border-top-width: 4px;
+}
+.density-compact .gantt-bar.summary::before {
+  border-right-width: 4px;
+}
+.density-compact .gantt-bar.summary::after {
+  border-left-width: 4px;
+}
+.density-compact .gantt-ms {
+  top: 9px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+}
+.density-compact .gantt-baseline {
+  top: 22px;
+  height: 3px;
+}
+.density-compact .gantt-baseline.ms {
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+}
+.density-compact .gantt-dur-tip {
+  top: -14px;
+}
 /* 基準日（赤）／今日（青）の旗と縦線 */
 .gantt-now-axis {
   position: absolute;

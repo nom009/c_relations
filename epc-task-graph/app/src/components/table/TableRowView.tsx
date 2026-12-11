@@ -25,7 +25,6 @@ import {
   EDITABLE_COLUMNS,
   ProgressBar,
   StatusBadge,
-  ROW_HEIGHT,
 } from './cells';
 
 export interface RowHandlers {
@@ -45,6 +44,7 @@ interface Props {
   editCol: TableColumnKey | null;
   assigneeOptions: string[];
   top: number;
+  rowHeight: number;
   handlers: RowHandlers;
 }
 
@@ -356,6 +356,7 @@ function TableRowViewImpl({
   editCol,
   assigneeOptions,
   top,
+  rowHeight,
   handlers,
 }: Props) {
   const isWbs = row.kind === 'wbs';
@@ -542,7 +543,7 @@ function TableRowViewImpl({
         (row.outside ? ' outside' : '') +
         (cpHighlight && !isWbs && cpm && cpm.isCritical ? ' crit' : '')
       }
-      style={{ transform: `translateY(${top}px)`, height: ROW_HEIGHT }}
+      style={{ transform: `translateY(${top}px)`, height: rowHeight }}
       data-id={row.id}
       onClick={(e) => handlers.onSelect(row, e)}
     >

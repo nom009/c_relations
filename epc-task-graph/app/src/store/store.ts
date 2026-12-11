@@ -22,6 +22,7 @@ import {
   initialActiveView,
   initialGraphLayout,
   initialMe,
+  initialRowDensity,
   initialTableColumns,
   readPref,
 } from "./prefs";
@@ -42,6 +43,7 @@ export type {
   DirtyState,
   GraphLayoutMode,
   QuickPresetId,
+  RowDensity,
   Runners,
   Selection,
   ToastItem,
@@ -108,6 +110,7 @@ export const useApp = create<AppState>()(
       defaultViewId: readPref(LS_DEFAULT_VIEW) || null,
       graphLayout: initialGraphLayout(),
       relayoutNonce: 0,
+      rowDensity: initialRowDensity(),
       filterPanelOpen: false,
 
       ...uiActions(set, get),

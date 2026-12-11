@@ -4,11 +4,11 @@
 //   1. 行集合 = selectTableRows（テーブルと同一の順序/折り畳み/フィルタ/ソート）
 //   2. バー座標 = selectCpm().byTask の es/ef（暦日オフセット×日幅・線形）
 //   3. WBS行のサマリバー = TableRow.esMin/efMax（deriveTableRows の集計・PR-T2で追加済み）
-//   4. 行仮想化 = @tanstack/react-virtual（テーブルと共有・ROW_HEIGHT 共通）
+//   4. 行仮想化 = @tanstack/react-virtual（テーブルと共有・行高は表示密度で決まる共通値 table/rowHeight）
 // 描画方式: 自前の絶対配置 div（§9.3 スパイク判断＝SVGよりDOMバーが軽量で十分）。
 // 左ペイン（名前列）と右ペイン（時間軸）を分離し、縦スクロールを同期・横スクロールは右のみ。
 // ============================================================================
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   addCalendarDays,
@@ -24,7 +24,8 @@ import {
 } from '../../domain';
 import { useApp } from '../../store/store';
 import { useCpm, useTableRows } from '../../store/hooks';
-import { ROW_HEIGHT } from '../table/cells';
+import { useRowHeight } from '../table/rowHeight';
+import { DensityToggle } from '../table/DensityToggle';
 import { dateRange, varianceLabel } from '../scheduleFormat';
 import { shortDate } from '../../domain/insights';
 
@@ -133,6 +134,8 @@ export function GanttView({ active }: { active: boolean }) {
   const wbsNames = useApp((s) => s.project.wbsNames);
   const selection = useApp((s) => s.selection);
   const cpHighlight = useApp((s) => s.cpHighlight);
+  const density = useApp((s) => s.rowDensity);
+  const rowHeight = useRowHeight();
   const [manualDayWidth, setManualDayWidth] = useState<number | null>(null); // null=自動フィット
   const [showDeps, setShowDeps] = useState(true); // 依存矢印の表示トグル
   const [baselinePref, setBaselinePref] = useState<boolean | null>(null); // null=ベースラインがあれば表示
@@ -205,7 +208,7 @@ export function GanttView({ active }: { active: boolean }) {
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight,
     overscan: 12,
   });
 
@@ -236,6 +239,13 @@ export function GanttView({ active }: { active: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 
+  // 表示密度で行高が変わったら、キャッシュ済みの行位置を捨てて測り直す（estimateSize は描画ごとに最新を参照する）。
+  // 古い位置で1フレーム描かないよう layout effect。virtualizer は deps に含めない（行高の変化だけが契機）。
+  useLayoutEffect(() => {
+    virtualizer.measure();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rowHeight]);
+
   const select = (r: TableRow) => {
     if (r.kind === 'wbs') useApp.getState().setSelection({ aggId: r.id });
     else useApp.getState().setSelection({ taskId: r.id });
@@ -263,18 +273,18 @@ export function GanttView({ active }: { active: boolean }) {
       if (!pc || !sc) continue;
       // 先行バー終端 → 後続バー始端 をエルボー（直角）で結ぶ。矢印は後続の開始側に付く。
       const x1 = (pc.ef - originOff) * dayWidth;
-      const y1 = pt + ROW_HEIGHT / 2;
+      const y1 = pt + rowHeight / 2;
       const x2 = (sc.es - originOff) * dayWidth;
-      const y2 = st + ROW_HEIGHT / 2;
+      const y2 = st + rowHeight / 2;
       const ex = Math.max(x1 + 7, x2 - 7); // 一旦右へ出っ張ってから縦移動（重なり回避）
       const path = `M ${x1} ${y1} L ${ex} ${y1} L ${ex} ${y2} L ${x2} ${y2}`;
       out.push({ d: path, crit: cpHighlight && cpm.criticalEdges.has(dep.id) });
     }
     return out;
-  }, [showDeps, virtualItems, rows, dependencies, cpm, dayWidth, originOff, cpHighlight]);
+  }, [showDeps, virtualItems, rows, dependencies, cpm, dayWidth, originOff, cpHighlight, rowHeight]);
 
   return (
-    <div className="ganttview">
+    <div className={'ganttview' + (density === 'compact' ? ' density-compact' : '')}>
       <div className="gantt-toolbar">
         <span className="stat">
           ガント：<b>{rows.length}</b> 行 · 表示期間 <b>{Math.round(spanDays)}</b> 日
@@ -354,6 +364,7 @@ export function GanttView({ active }: { active: boolean }) {
             自動
           </button>
         </span>
+        <DensityToggle testIdPrefix="gantt-" />
       </div>
 
       <div className="gantt-main">
@@ -377,7 +388,7 @@ export function GanttView({ active }: { active: boolean }) {
                       (r.id === selId ? ' sel' : '') +
                       (vi.index % 2 === 1 ? ' odd' : '') // ゼブラ縞（行を横に追いやすく）
                     }
-                    style={{ transform: `translateY(${vi.start}px)`, height: ROW_HEIGHT }}
+                    style={{ transform: `translateY(${vi.start}px)`, height: rowHeight }}
                     onClick={() => select(r)}
                   >
                     <span style={{ paddingLeft: 6 + r.depth * 13 }}>
@@ -515,6 +526,7 @@ export function GanttView({ active }: { active: boolean }) {
                   dayWidth={dayWidth}
                   originOff={originOff}
                   top={vi.start}
+                  rowHeight={rowHeight}
                   selected={r.id === selId}
                   odd={vi.index % 2 === 1}
                   showBaseline={showBaseline}
@@ -538,6 +550,7 @@ function GanttBar({
   dayWidth,
   originOff,
   top,
+  rowHeight,
   selected,
   odd,
   showBaseline,
@@ -551,6 +564,7 @@ function GanttBar({
   dayWidth: number;
   originOff: number;
   top: number;
+  rowHeight: number;
   selected: boolean;
   odd: boolean;
   showBaseline: boolean;
@@ -608,7 +622,7 @@ function GanttBar({
   const rowEl = (children: React.ReactNode) => (
     <div
       className={'gantt-track' + (selected ? ' sel' : '') + (odd ? ' odd' : '')}
-      style={{ transform: `translateY(${top}px)`, height: ROW_HEIGHT }}
+      style={{ transform: `translateY(${top}px)`, height: rowHeight }}
       data-id={row.id}
       onClick={onSelect}
     >

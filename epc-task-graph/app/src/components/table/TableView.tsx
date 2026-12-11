@@ -3,12 +3,13 @@
 // 隔離。行集合は domain の deriveTableRows（selectTableRows でメモ化）が一元決定する。
 // 選択・フィルタ・折り畳みはストア共有状態のため「同期は基本なにもしない」で成立する（§12.2）。
 // ============================================================================
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useApp, ALL_TABLE_COLUMNS } from '../../store/store';
 import { useAssigneeOptions, useCpm, useTableRows } from '../../store/hooks';
 import type { TableColumnKey, TableRow, Task } from '../../domain';
-import { COLUMN_META, ROW_HEIGHT } from './cells';
+import { COLUMN_META } from './cells';
+import { useRowHeight } from './rowHeight';
 import { TableRowView, type RowHandlers } from './TableRowView';
 import { ColumnMenu } from './ColumnMenu';
 import { BulkBar } from './BulkBar';
@@ -19,6 +20,8 @@ export function TableView({ active }: { active: boolean }) {
   const tableColumns = useApp((s) => s.tableColumns);
   const selection = useApp((s) => s.selection);
   const selectedIds = useApp((s) => s.selectedIds);
+  const density = useApp((s) => s.rowDensity);
+  const rowHeight = useRowHeight();
 
   const cpm = useCpm();
   const { rows, stats } = useTableRows();
@@ -45,7 +48,7 @@ export function TableView({ active }: { active: boolean }) {
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight,
     overscan: 10,
   });
 
@@ -81,6 +84,13 @@ export function TableView({ active }: { active: boolean }) {
     // active 化の一度だけでよい（rows/選択変更は別 effect が拾う）。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
+
+  // 表示密度で行高が変わったら、キャッシュ済みの行位置を捨てて測り直す（estimateSize は描画ごとに最新を参照する）。
+  // 古い位置で1フレーム描かないよう layout effect。virtualizer は deps に含めない（行高の変化だけが契機）。
+  useLayoutEffect(() => {
+    virtualizer.measure();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rowHeight]);
 
   // 選択がストア側で変わった（グラフ選択・ジャンプ等）ら、その行へ追従スクロール。
   useEffect(() => {
@@ -275,7 +285,7 @@ export function TableView({ active }: { active: boolean }) {
   const edit = editRef.current;
 
   return (
-    <div className="tableview">
+    <div className={'tableview' + (density === 'compact' ? ' density-compact' : '')}>
       <div className="table-toolbar">
         <span className="stat" data-testid="table-count">
           行 <b>{stats.rows}</b>（タスク {stats.taskRows} / WBS {stats.wbsRows} / 全 {stats.total}）
@@ -342,6 +352,7 @@ export function TableView({ active }: { active: boolean }) {
                   editCol={editCol}
                   assigneeOptions={assigneeOptions}
                   top={vi.start}
+                  rowHeight={rowHeight}
                   handlers={handlers}
                 />
               );

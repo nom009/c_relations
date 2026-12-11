@@ -1,10 +1,12 @@
 // ============================================================================
 // 列表示メニュー（§12.3.2）。チェックリストで toggleTableColumn。localStorage 記憶はストア側。
+// 先頭に表示密度（標準/コンパクト）の切替を置く（ガントのツールバーと同じ rowDensity を操作する）。
 // ============================================================================
 import { useEffect, useRef, useState } from 'react';
 import type { TableColumnKey } from '../../domain';
 import { useApp, ALL_TABLE_COLUMNS } from '../../store/store';
 import { COLUMN_META } from './cells';
+import { DensityToggle } from './DensityToggle';
 
 export function ColumnMenu() {
   const columns = useApp((s) => s.tableColumns);
@@ -27,6 +29,7 @@ export function ColumnMenu() {
       </button>
       {open ? (
         <div className="colmenu-pop">
+          <DensityToggle />
           {ALL_TABLE_COLUMNS.map((k: TableColumnKey) => (
             <label key={k} className="colmenu-item">
               <input

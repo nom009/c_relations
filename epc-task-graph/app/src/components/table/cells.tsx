@@ -11,8 +11,6 @@ import {
   type TableColumnKey,
 } from '../../domain';
 
-export const ROW_HEIGHT = 44; // 固定行高（§12.3.3。ガント左右ペインと共有する定数）。
-
 export interface ColumnMeta {
   label: string;
   title?: string; // 幅の都合で label を略しているときの正式名（見出しのツールチップと列メニューに使う）

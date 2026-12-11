@@ -72,6 +72,9 @@ export interface Runners {
 // グラフの配置モード: 自動=表示中のノードだけをその場で並べ直す（保存位置は変えない）／保存=ノードの保存位置。
 export type GraphLayoutMode = "auto" | "saved";
 
+// 一覧・ガントの行の密度: 標準=行高 44px／コンパクト=28px（多数の行を見比べる用）。
+export type RowDensity = "comfortable" | "compact";
+
 // 絞り込みのよく使う組合せ（左パネルのプリセット）。
 export type QuickPresetId = "myTwoWeeks" | "lowFloat" | "overdue" | "milestoneHandoff";
 
@@ -117,6 +120,7 @@ export interface AppState {
   defaultViewId: string | null; // 起動時に自動適用する保存ビューID（localStorage 記憶）
   graphLayout: GraphLayoutMode | null; // グラフの配置モード（localStorage 記憶）。null=未設定＝案件の規模で決める（selectGraphLayout）
   relayoutNonce: number; // 自動配置のやり直し要求（増えるたびに再配置）。非永続
+  rowDensity: RowDensity; // 一覧・ガントの行の密度（localStorage 記憶・Undo対象外）
   filterPanelOpen: boolean; // 絞り込みドロワーの開閉（グラフ/テーブル/ガント共通）。非永続
 
   // ---- アクション ----
@@ -129,6 +133,7 @@ export interface AppState {
   dismissToast: (id: string) => void;
   setGraphLayout: (v: GraphLayoutMode) => void; // 配置モードを選ぶ（記憶し、自動配置を再計算）
   relayout: () => void; // 自動配置をやり直す
+  setRowDensity: (v: RowDensity) => void; // 行の密度を選ぶ（記憶する）
   setFilterPanelOpen: (open: boolean) => void;
 
   addTask: (p?: Partial<Task>, opts?: { edit?: boolean }) => Task;
