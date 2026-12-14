@@ -159,7 +159,7 @@ export const MilestoneNode = memo(function MilestoneNode({ id, data }: NodeProps
 });
 
 // 支配的な工種（構成比最大）。集約カードのヘッダ色に使い、俯瞰時の一目の分類を担う。
-function dominantDiscipline(d: VisibleAggregateNode['disc']): 'E' | 'P' | 'C' | 'OTHER' {
+export function dominantDiscipline(d: VisibleAggregateNode['disc']): 'E' | 'P' | 'C' | 'OTHER' {
   const entries: ['E' | 'P' | 'C' | 'OTHER', number][] = [
     ['E', d.E],
     ['P', d.P],

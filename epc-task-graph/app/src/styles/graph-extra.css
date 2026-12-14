@@ -456,6 +456,59 @@
   color: var(--muted);
   white-space: nowrap;
 }
+/* 工程へ移動（第1階層の見出しへジャンプ）: 配置のセグメントと同じ小さな見た目 */
+.connectbar .wbs-jump {
+  min-height: 30px;
+  max-width: 220px;
+  padding: 2px 6px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--surface-dark) 8%, transparent);
+  cursor: pointer;
+}
+/* WBS 順の配置の第1階層の見出し（フロー座標で描く。見出し自体は操作を通さず、たたむボタンだけ受ける） */
+.wbs-group-head {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 260px;
+  pointer-events: none;
+}
+.wbs-group-bar {
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 6px;
+  border-radius: var(--radius-xs);
+}
+.wbs-group-label {
+  min-width: 0;
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wbs-group-fold {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 2px 12px;
+  font-size: var(--fs-lg);
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.wbs-group-fold:hover {
+  background: var(--ctl-hover);
+}
 /* 表示ノードが多すぎるときの案内（フォーカスバーの下に出す） */
 .many-nodes-banner {
   position: absolute;
@@ -648,6 +701,21 @@
   6%, 70% { opacity: 1; }
   100% { opacity: 0; }
 }
+/* 選んだ/ホバー中のカードの線（edge-active）を目立たせ、ほかの線（edge-faint）を薄くする。
+   WBS 順の配置（.wbs-grid）では、強調の対象外の線（edge-faint でも選択中でもクリティカルでもない線）も
+   一段薄くして、グリッドを横切る線を静かにする。:not(.edge-faint) で、薄くする規則が詳細度に関係なく優先される */
+.react-flow__edge {
+  transition: opacity 0.15s ease;
+}
+.canvas-area.wbs-grid .react-flow__edge:not(.edge-active):not(.edge-faint):not(.edge-critical):not(.selected) {
+  opacity: 0.5;
+}
+.react-flow__edge.edge-active {
+  opacity: 1;
+}
+.react-flow__edge.edge-faint {
+  opacity: 0.18;
+}
 .circuit-line .cfx-glow {
   stroke: color-mix(in srgb, var(--fx-circuit) 22%, transparent);
 }
@@ -785,6 +853,9 @@
 }
 /* 動きを減らす設定: 走る演出は止め、発光は全体に表示。光は終点に着いた位置で静止させ（明るい頭が終点側）、向きを示す */
 @media (prefers-reduced-motion: reduce) {
+  .react-flow__edge {
+    transition: none;
+  }
   .cfx-flow,
   .circuit-trace {
     display: none;

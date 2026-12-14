@@ -18,6 +18,17 @@ export interface WbsGridOptions {
   cellW: number;
   gapY: number; // 行間
   groupGapY: number; // 第1階層が変わるランの手前に足す余白
+  headerH?: number; // 第1階層の見出しの高さ（0 または未指定なら見出しなし）
+  headers?: ReadonlySet<string>; // 見出しを置く第1階層（WBS の先頭セグメント）
+}
+
+// 第1階層の見出しの枠（x, y は左上、w は群で最も右に伸びた行の端）
+export interface WbsGroupHeader {
+  key: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 const NO_WBS = '\u0000none'; // WBS なしの項目は、どの WBS とも別の独立した群にする
@@ -46,17 +57,28 @@ function compareEntry(a: Entry, b: Entry): number {
   return a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0;
 }
 
-export function wbsGridLayout(items: WbsGridItem[], opts: WbsGridOptions): Record<string, { x: number; y: number }> {
+export function wbsGridLayoutEx(
+  items: WbsGridItem[],
+  opts: WbsGridOptions,
+): { pos: Record<string, { x: number; y: number }>; headers: WbsGroupHeader[] } {
   const cols = Number.isFinite(opts.cols) ? Math.max(1, Math.floor(opts.cols)) : 1;
+  const headerH = opts.headerH !== undefined && Number.isFinite(opts.headerH) ? Math.max(0, opts.headerH) : 0;
   const sorted = items.map(toEntry).sort(compareEntry);
   const pos: Record<string, { x: number; y: number }> = {};
+  const headers: WbsGroupHeader[] = [];
+  const seen = new Set<string>();
+  let cur: WbsGroupHeader | null = null; // 今の群の見出し（見出しなしの群は null）
   let top = 0;
   let col = 0;
   let rowH = 0;
   let prev: Entry | null = null;
   for (const e of sorted) {
+    const groupStart = prev === null || e.top !== prev.top;
+    // 見出しは群の先頭で 1 度だけ。WBS なし（空キー）の項目には付けない。
+    const heading = headerH > 0 && groupStart && !e.empty && opts.headers !== undefined && opts.headers.has(e.top) && !seen.has(e.top);
     if (prev !== null) {
-      const newRun = e.parent !== prev.parent;
+      // 見出しのある群の行を、次の群の項目と共有しない。
+      const newRun = e.parent !== prev.parent || heading || (groupStart && cur !== null);
       if (newRun || col >= cols) {
         top += rowH + opts.gapY;
         if (newRun && e.top !== prev.top) top += opts.groupGapY;
@@ -64,10 +86,23 @@ export function wbsGridLayout(items: WbsGridItem[], opts: WbsGridOptions): Recor
         rowH = 0;
       }
     }
+    if (heading) {
+      seen.add(e.top);
+      cur = { key: e.top, x: 0, y: top, w: 0, h: headerH };
+      headers.push(cur);
+      top += headerH;
+    } else if (groupStart) {
+      cur = null;
+    }
     pos[e.item.id] = { x: col * opts.cellW, y: top };
+    if (cur !== null) cur.w = Math.max(cur.w, col * opts.cellW + e.item.w);
     rowH = Math.max(rowH, e.item.h);
     col++;
     prev = e;
   }
-  return pos;
+  return { pos, headers };
+}
+
+export function wbsGridLayout(items: WbsGridItem[], opts: WbsGridOptions): Record<string, { x: number; y: number }> {
+  return wbsGridLayoutEx(items, opts).pos;
 }

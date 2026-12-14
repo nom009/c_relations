@@ -23,14 +23,15 @@ export function toRFNodes(vnodes: VisibleNode[]): Node<RFNodeData>[] {
 export function toRFEdges(vedges: VisibleEdge[], energized?: Set<string> | null): Edge[] {
   return vedges.map((e) => {
     const hot = !!energized && (energized.has(e.realId ?? '') || energized.has(e.id));
+    const cls = [hot ? 'energized' : '', e.critical ? 'edge-critical' : ''].filter(Boolean).join(' ');
     return {
       id: e.id,
       source: e.source,
       target: e.target,
       type: hot ? 'circuit' : 'smoothstep',
       deletable: !e.aggregate,
-      data: { realId: e.realId, aggregate: e.aggregate },
-      className: hot ? 'energized' : undefined,
+      data: { realId: e.realId, aggregate: e.aggregate, critical: e.critical },
+      className: cls || undefined,
       label: e.aggregate && e.count > 1 ? String(e.count) : undefined,
       // クリティカル（駆動依存）は赤系太線で最優先強調（§2.11）。次いでフォーカス強調。
       style: e.critical
@@ -40,6 +41,26 @@ export function toRFEdges(vedges: VisibleEdge[], energized?: Set<string> | null)
           : e.aggregate
             ? { stroke: '#94a3b8', strokeDasharray: '6 4' }
             : { stroke: '#64748b' },
+    };
+  });
+}
+
+// 選択・ホバー中のカード（activeId）につながる線を青で強調し、それ以外は薄くする。
+// クリティカルの線は赤のまま太くする。activeId が無ければ入力をそのまま返す。
+// 重なり順は変えない（強調した線がほかのカードの上に描かれて文字を隠さないように）。
+export function emphasizeEdges(edges: Edge[], activeId: string | null): Edge[] {
+  if (!activeId) return edges;
+  return edges.map((e) => {
+    const add = e.source === activeId || e.target === activeId ? 'edge-active' : 'edge-faint';
+    const className = e.className ? `${e.className} ${add}` : add;
+    if (add === 'edge-faint') return { ...e, className };
+    const critical = (e.data as { critical?: boolean } | undefined)?.critical === true;
+    return {
+      ...e,
+      className,
+      style: critical
+        ? { ...e.style, strokeWidth: 3.4 }
+        : { ...e.style, stroke: '#2563eb', strokeWidth: 2.4, strokeDasharray: undefined },
     };
   });
 }

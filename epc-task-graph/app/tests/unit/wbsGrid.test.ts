@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { wbsGridLayout, type WbsGridItem } from '../../src/layout/wbsGrid';
+import { wbsGridLayout, wbsGridLayoutEx, type WbsGridItem } from '../../src/layout/wbsGrid';
 
 const OPTS = { cols: 4, cellW: 200, gapY: 20, groupGapY: 10 };
 const item = (key: string, h = 50, id = key, parent?: string): WbsGridItem => ({ id, key, w: 150, h, parent });
@@ -87,5 +87,77 @@ describe('wbsGridLayout: WBS 順のラン配置', () => {
     const one = wbsGridLayout([item('1'), item('2'), item('3')], { ...OPTS, cols: 0 });
     expect(Object.values(one).map((p) => p.x)).toEqual([0, 0, 0]);
     expect(one['3'].y).toBe(2 * (50 + 20));
+  });
+});
+
+describe('wbsGridLayoutEx: 第1階層の見出し', () => {
+  const HOPTS = { ...OPTS, headerH: 40 };
+
+  it('最初の群の上に見出しの高さを確保し、群の項目はその下から始まる', () => {
+    const { pos, headers } = wbsGridLayoutEx([item('1.1'), item('1.2')], { ...HOPTS, headers: new Set(['1']) });
+    expect(headers).toEqual([{ key: '1', x: 0, y: 0, w: 350, h: 40 }]);
+    expect(pos['1.1']).toEqual({ x: 0, y: 40 });
+    expect(pos['1.2']).toEqual({ x: 200, y: 40 });
+  });
+
+  it('群の間の見出しは、行間と群の余白を足した位置に置かれ、その群の最初の行より上にある', () => {
+    const keys = ['1.1', '1.2', '2.1', '2.2', '2.3'];
+    const { pos, headers } = wbsGridLayoutEx(keys.map((k) => item(k)), { ...HOPTS, headers: new Set(['1', '2']) });
+    expect(headers.map((h) => [h.key, h.y])).toEqual([
+      ['1', 0],
+      ['2', 40 + 50 + 20 + 10],
+    ]);
+    expect(pos['2.1']).toEqual({ x: 0, y: 160 });
+    expect(pos['2.3']).toEqual({ x: 400, y: 160 });
+    expect(headers[1].w).toBe(550);
+  });
+
+  it('headers にない群には見出しも余白も付かない', () => {
+    const keys = ['1.1', '2.1'];
+    const only2 = wbsGridLayoutEx(keys.map((k) => item(k)), { ...HOPTS, headers: new Set(['2']) });
+    expect(only2.headers.map((h) => h.key)).toEqual(['2']);
+    expect(only2.pos['1.1']).toEqual({ x: 0, y: 0 });
+    expect(only2.headers[0].y).toBe(80);
+    expect(only2.pos['2.1']).toEqual({ x: 0, y: 120 });
+
+    const only1 = wbsGridLayoutEx(keys.map((k) => item(k)), { ...HOPTS, headers: new Set(['1']) });
+    expect(only1.pos['1.1']).toEqual({ x: 0, y: 40 });
+    expect(only1.pos['2.1']).toEqual({ x: 0, y: 120 });
+  });
+
+  it('見出しの幅は群の最も右に伸びた行の端で、折り返しの行は見出しの下に続く', () => {
+    const keys = ['1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '2.1'];
+    const { pos, headers } = wbsGridLayoutEx(keys.map((k) => item(k)), { ...HOPTS, headers: new Set(['1', '2']) });
+    expect(headers.map((h) => [h.key, h.w, h.h])).toEqual([
+      ['1', 3 * 200 + 150, 40],
+      ['2', 150, 40],
+    ]);
+    expect(pos['1.4']).toEqual({ x: 600, y: 40 });
+    expect(pos['1.5']).toEqual({ x: 0, y: 110 });
+    expect(headers[1].y).toBe(190);
+    expect(pos['2.1']).toEqual({ x: 0, y: 230 });
+  });
+
+  it('見出しのある群の行を、見出しのない次の群が共有しない。WBS なしの項目には見出しが付かない', () => {
+    const top = wbsGridLayoutEx([item('1'), item('2'), item('3')], { ...HOPTS, headers: new Set(['1', '2']) });
+    expect(top.pos['2']).toEqual({ x: 0, y: 160 });
+    expect(top.pos['3']).toEqual({ x: 0, y: 240 });
+
+    const { pos, headers } = wbsGridLayoutEx([item('1.1'), item('', 50, 'note')], { ...HOPTS, headers: new Set(['1', '']) });
+    expect(headers.map((h) => h.key)).toEqual(['1']);
+    expect(pos['note']).toEqual({ x: 0, y: 120 });
+  });
+
+  it('headerH が 0・未指定、または headers が空なら wbsGridLayout と同じ座標で見出しは出ない', () => {
+    const items = ['1.1', '1.2', '2.1', '5.1', '5.2'].map((k) => item(k));
+    const base = wbsGridLayout(items, OPTS);
+    expect(base['2.1']).toEqual({ x: 0, y: 80 });
+    const tops = new Set(['1', '2', '5']);
+    for (const opts of [OPTS, { ...OPTS, headerH: 0, headers: tops }, { ...HOPTS, headers: new Set<string>() }, HOPTS]) {
+      const r = wbsGridLayoutEx(items, opts);
+      expect(r.pos).toEqual(base);
+      expect(r.headers).toEqual([]);
+      expect(wbsGridLayout(items, opts)).toEqual(base);
+    }
   });
 });

@@ -172,7 +172,7 @@ export function displayActions(set: AppSet, get: AppGet): DisplayActions {
       });
       get().fit();
     },
-    // 「CPのみ表示」組込みビュー（§2.8）: criticalOnly + ISOLATE で背骨チェーンを抽出。
+    // 「クリティカルパスだけ」組込みビュー（§2.8）: criticalOnly + ISOLATE で背骨チェーンを抽出。
     quickCriticalOnly: () => {
       set((s) => {
         s.viewSpec.displayMode = "ISOLATE";

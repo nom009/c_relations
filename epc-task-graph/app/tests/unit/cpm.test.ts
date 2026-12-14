@@ -241,7 +241,7 @@ describe('CPM 稼働カレンダー（Phase 2・週休/祝日を跨ぐと暦日�
   });
 });
 
-describe('CPM × 表示パイプライン統合（§9.2「CPのみ表示」/ CP強調）', () => {
+describe('CPM × 表示パイプライン統合（§9.2「クリティカルパスだけ」/ CP強調）', () => {
   // ダイヤ（fixture2）: 背骨 A→B→D。C は余裕ありで CP から外れる。
   const tasks = [T('A', 2), T('B', 4), T('C', 2), T('D', 1)];
   const deps = [D('A', 'B'), D('B', 'D'), D('A', 'C'), D('C', 'D')];

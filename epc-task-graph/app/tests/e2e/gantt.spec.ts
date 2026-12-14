@@ -8,7 +8,7 @@ function tasksLen(page: Page) {
   return page.evaluate(() => (window as any).__APP.getState().tasks.length);
 }
 
-test("ガント: Yショートカット→軸/バー描画→CPのみで全バー critical", async ({
+test("ガント: Yショートカット→軸/バー描画→クリティカルパスだけで全バー critical", async ({
   page,
 }) => {
   await page.goto("/");
@@ -41,7 +41,7 @@ test("ガント: Yショートカット→軸/バー描画→CPのみで全バ�
     .poll(async () => await page.locator(".gantt-bar").count())
     .toBeGreaterThan(1);
 
-  // CPのみ表示 → 表示中のバーはすべて critical（背骨だけ残る）
+  // クリティカルパスだけ → 表示中のバーはすべて critical（背骨だけ残る）
   await page.evaluate(() =>
     (window as any).__APP.getState().quickCriticalOnly(),
   );

@@ -9,6 +9,7 @@ import {
   Background,
   MiniMap,
   Controls,
+  ViewportPortal,
   useReactFlow,
   applyNodeChanges,
   applyEdgeChanges,
@@ -27,18 +28,20 @@ import {
   naturalWbsCompare,
   wbsLabel,
   DISC_COLOR,
+  DISC_COLOR_ON,
   type Discipline,
+  type DisciplineBreakdown,
   type Position,
   type VisibleAggregateNode,
   type VisibleNode,
 } from '../domain';
-import { toRFNodes, toRFEdges, type RFNodeData } from '../adapters/reactflow';
+import { toRFNodes, toRFEdges, emphasizeEdges, type RFNodeData } from '../adapters/reactflow';
 import { dagreLayout, layoutSized } from '../layout/dagreCore';
 import { AGG_CARD_W, aggCardHeight } from '../layout/aggCardSize';
-import { wbsGridLayout, type WbsGridItem } from '../layout/wbsGrid';
+import { wbsGridLayoutEx, type WbsGridItem, type WbsGroupHeader } from '../layout/wbsGrid';
 import { useApp, explainReject, nameOf, selectGraphLayout, selectReadOnly } from '../store/store';
 import { useVisibleGraph } from '../store/hooks';
-import { nodeTypes } from './nodes';
+import { nodeTypes, dominantDiscipline } from './nodes';
 import { CircuitConnectionLine, edgeTypes } from './circuitFx';
 import { isShortcutBlocked } from './keyboard';
 import { motionMs } from './motion';
@@ -74,22 +77,96 @@ const RF_ARIA_LABELS: Partial<AriaLabelConfig> = {
 const OVR_CW = 208;
 const OVR_GAP_Y = 28; // 行間
 const OVR_GROUP_GAP_Y = 24; // 第1階層が変わるときに行間へ足す余白
+const OVR_HEAD_H = 40; // 第1階層の見出しの高さ（見出しの下に 8 の余白を残して描く）
 const DELETE_KEYS = ['Delete', 'Backspace'];
-function gridPackOverview(vnodes: VisibleNode[], names?: Record<string, string>): VisibleNode[] {
-  if (vnodes.length < 2 || vnodes.length > 400) return vnodes;
+
+// 第1階層（開いた最上位 WBS）の見出し。color は群の主な部門色。
+interface GroupHead {
+  key: string;
+  label: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: string;
+}
+
+// 表示ノードの第1階層（WBS の先頭セグメント。WBS なしは ''）。
+function topOf(n: VisibleNode): string {
+  const code = n.kind === 'aggregate' ? n.prefix : n.task.wbsCode || '';
+  return code.split('.').filter(Boolean)[0] ?? '';
+}
+
+// 見出しを付ける第1階層: 表示中の最上位 WBS のうち、その最上位のカード自体が表示されているものは除く。
+function headTops(vnodes: VisibleNode[]): Set<string> {
+  const tops = new Set<string>();
+  const cards = new Set<string>();
+  for (const n of vnodes) {
+    const t = topOf(n);
+    if (!t) continue;
+    tops.add(t);
+    if (n.kind === 'aggregate' && n.prefix === t) cards.add(t);
+  }
+  for (const t of cards) tops.delete(t);
+  return tops;
+}
+
+// 配置の見出し枠に、ラベルと部門色（群の集約は構成数、タスクは 1 件ずつ数えて最多の部門）を付ける。
+function toGroupHeads(vnodes: VisibleNode[], raw: WbsGroupHeader[], names?: Record<string, string>): GroupHead[] {
+  if (raw.length === 0) return [];
+  const sums = new Map<string, DisciplineBreakdown>();
+  for (const n of vnodes) {
+    const t = topOf(n);
+    if (!t) continue;
+    let s = sums.get(t);
+    if (!s) {
+      s = { E: 0, P: 0, C: 0, OTHER: 0 };
+      sums.set(t, s);
+    }
+    if (n.kind === 'aggregate') {
+      s.E += n.disc.E;
+      s.P += n.disc.P;
+      s.C += n.disc.C;
+      s.OTHER += n.disc.OTHER;
+    } else s[n.task.discipline] += 1;
+  }
+  return raw.map((h) => ({
+    ...h,
+    label: wbsLabel(h.key, names),
+    color: DISC_COLOR_ON[dominantDiscipline(sums.get(h.key) ?? { E: 0, P: 0, C: 0, OTHER: 0 })],
+  }));
+}
+
+// 見出しの「たたむ」: その第1階層を 1 枚のカードへたたむ（表示の操作なので閲覧専用でも使える）。
+function foldGroup(key: string): void {
+  const s = useApp.getState();
+  if (!s.viewSpec.collapsedWbs.includes(key)) s.toggleCollapse(key);
+}
+
+// 全集約の俯瞰をグリッド整列した表示ノードと見出し。詰められない表示（集約以外を含む・件数が範囲外）は null。
+function gridPackOverview(
+  vnodes: VisibleNode[],
+  names?: Record<string, string>,
+): { nodes: VisibleNode[]; heads: GroupHead[] } | null {
+  if (vnodes.length < 2 || vnodes.length > 400) return null;
   const aggs = vnodes.filter((n): n is VisibleAggregateNode => n.kind === 'aggregate');
-  if (aggs.length !== vnodes.length) return vnodes;
+  if (aggs.length !== vnodes.length) return null;
   const sorted = aggs.sort((a, b) => naturalWbsCompare(a.prefix, b.prefix));
-  const pos = wbsGridLayout(
+  const { pos, headers } = wbsGridLayoutEx(
     sorted.map((n) => ({ id: n.id, key: n.prefix, w: AGG_CARD_W, h: aggCardHeight(n.prefix, names) })),
     {
       cols: Math.max(1, Math.round(Math.sqrt(sorted.length * 1.7))), // 横長バイアスで一望しやすく
       cellW: OVR_CW,
       gapY: OVR_GAP_Y,
       groupGapY: OVR_GROUP_GAP_Y,
+      headerH: OVR_HEAD_H,
+      headers: headTops(sorted),
     },
   );
-  return sorted.map((n) => ({ ...n, position: pos[n.id] }));
+  return {
+    nodes: sorted.map((n) => ({ ...n, position: pos[n.id] })),
+    heads: toGroupHeads(sorted, headers, names),
+  };
 }
 
 // 表示専用の自動配置（配置=自動）: 表示中のノードだけを実寸で左→右に並べ直す。保存位置は変えない。
@@ -100,6 +177,8 @@ const READABLE_ZOOM = 0.6; // LOD (<0.4) より上で文字が読める倍率
 const FIT_MAX_ZOOM = 1; // 少数ノードでも等倍より拡大しない
 const FIT_PAD = 40;
 const TOP_OVERLAY = 56; // ConnectBar 等の上部オーバーレイ分
+const RELAYOUT_WIDTH_RATIO = 0.2; // ウィンドウ幅がこの割合を超えて変わったら自動配置の列数を取り直す
+const RELAYOUT_DEBOUNCE_MS = 300;
 const CANVAS_TIPS = '空白をダブルクリックで作成 · ハンドルをドラッグで依存関係をつなぐ · キー操作は「？ 使い方」';
 const KEEP_PAD = 24; // 隠れた選択タスクを戻すときの縁からの余白
 const REVEAL_MAX_AGE_MS = 3000; // 展開から経過したら移動・強調を行わない（保留が残った場合の取りこぼし防止）
@@ -154,14 +233,16 @@ function revealedIds(nodes: VisibleNode[], prefix: string): string[] {
 }
 
 // 描画に使う表示ノードと、自動配置の状態（auto=自動配置中 / overLimit=自動を要求したが上限超で保存位置 /
-// packed=俯瞰のグリッド整列）。
+// packed=俯瞰のグリッド整列 / grid=WBS 順グリッドの配置）と、その第1階層の見出し。
 interface GraphView {
   nodes: VisibleNode[];
   auto: boolean;
   packed: boolean;
+  grid: boolean;
   gen: number;
   overLimit: boolean;
   bounds: AutoBounds | null;
+  headers: GroupHead[];
 }
 
 // 再生成で React Flow の選択フラグが消えると onSelectionChange({}) が走り、ストアの選択まで
@@ -242,7 +323,15 @@ function FocusBar() {
 
 // つなぐモードのツールバー＋状態ヒント（クリックで接続/切断・電撃演出つき）。
 // 配置（自動｜保存）もここに置く＝上部のビュー切替ツールバーを広げない。
-function ConnectBar({ overLimit }: { overLimit?: boolean }) {
+function ConnectBar({
+  overLimit,
+  heads,
+  onJump,
+}: {
+  overLimit?: boolean;
+  heads: GroupHead[];
+  onJump: (key: string) => void;
+}) {
   const connectMode = useApp((s) => s.connectMode);
   const connectSource = useApp((s) => s.connectSource);
   const srcName = useApp((s) => (s.connectSource ? nameOf(s.connectSource) : ''));
@@ -289,6 +378,23 @@ function ConnectBar({ overLimit }: { overLimit?: boolean }) {
           </button>
         ) : null}
       </div>
+      {heads.length >= 2 ? (
+        <select
+          className="wbs-jump"
+          aria-label="工程へ移動"
+          data-testid="wbs-jump"
+          title="第1階層の見出しへ移動"
+          value=""
+          onChange={(e) => onJump(e.target.value)}
+        >
+          <option value="">工程へ移動…</option>
+          {heads.map((h) => (
+            <option key={h.key} value={h.key}>
+              {h.label}
+            </option>
+          ))}
+        </select>
+      ) : null}
       {overLimit && layoutMode === 'auto' ? (
         <span
           className="layout-note"
@@ -389,6 +495,8 @@ export function CanvasArea() {
   const wbsNames = useApp((s) => s.project.wbsNames);
   // 前後の「抽出」中は依存の流れが主題なので WBS 順にしない（「ハイライト」は全体の位置を保つため WBS 順のまま）。
   const isolateFocus = !!focus && (focus.mode ?? 'isolate') === 'isolate';
+  // 配置の列数をウィンドウ幅の変化で取り直すための世代（下の resize の effect が上げる）。
+  const [widthNonce, setWidthNonce] = useState(0);
   const layoutKey = JSON.stringify({
     p: projectId,
     f: viewSpec.filter,
@@ -399,9 +507,20 @@ export function CanvasArea() {
     fo: focus ? { t: focus.taskId, m: focus.mode ?? 'isolate', u: focus.up, d: focus.down } : null,
     c: viewSpec.collapsedWbs,
     n: relayoutNonce,
+    w: widthNonce,
   });
-  const autoCache = useRef<{ key: string; pos: Map<string, Position>; gen: number; bounds: AutoBounds } | null>(null);
+  const autoCache = useRef<{
+    key: string;
+    pos: Map<string, Position>;
+    gen: number;
+    bounds: AutoBounds;
+    heads: WbsGroupHeader[];
+    grid: boolean;
+  } | null>(null);
   const autoGen = useRef(0);
+  // 自動配置を計算した時点のキャンバス幅とウィンドウ幅（幅の変化で取り直すかの判定に使う）。
+  const layoutCw = useRef(0);
+  const layoutWin = useRef(0);
   // 上限超（自動を要求したが保存位置で表示）でも、キーが変わるたびにフィットするための世代。
   const overCache = useRef<{ key: string; gen: number } | null>(null);
   const areaRef = useRef<HTMLDivElement>(null);
@@ -410,13 +529,22 @@ export function CanvasArea() {
   const view = useMemo<GraphView>(() => {
     const vnodes = derived.visibleNodes;
     const packed = gridPackOverview(vnodes, wbsNames);
-    if (packed !== vnodes) {
+    if (packed) {
       autoCache.current = null;
-      return { nodes: packed, auto: false, packed: true, gen: autoGen.current, overLimit: false, bounds: null };
+      return {
+        nodes: packed.nodes,
+        auto: false,
+        packed: true,
+        grid: true,
+        gen: autoGen.current,
+        overLimit: false,
+        bounds: null,
+        headers: packed.heads,
+      };
     }
     if (layoutMode !== 'auto' || vnodes.length < 2) {
       autoCache.current = null;
-      return { nodes: vnodes, auto: false, packed: false, gen: autoGen.current, overLimit: false, bounds: null };
+      return { nodes: vnodes, auto: false, packed: false, grid: false, gen: autoGen.current, overLimit: false, bounds: null, headers: [] };
     }
     if (vnodes.length > AUTO_LAYOUT_MAX) {
       autoCache.current = null;
@@ -424,29 +552,47 @@ export function CanvasArea() {
         autoGen.current += 1;
         overCache.current = { key: layoutKey, gen: autoGen.current };
       }
-      return { nodes: vnodes, auto: false, packed: false, gen: overCache.current.gen, overLimit: true, bounds: null };
+      return {
+        nodes: vnodes,
+        auto: false,
+        packed: false,
+        grid: false,
+        gen: overCache.current.gen,
+        overLimit: true,
+        bounds: null,
+        headers: [],
+      };
     }
     let cache = autoCache.current;
     if (!cache || cache.key !== layoutKey) {
       // 1 段の目安幅・1 列の目安高さ＝読める倍率で画面に収まる大きさ（画面が見えていないときは既定値）。再配置のキーには含めない。
       const cw = areaRef.current?.clientWidth ?? 0;
       const ch = areaRef.current?.clientHeight ?? 0;
+      layoutCw.current = cw;
+      layoutWin.current = window.innerWidth;
       const targetWidth = cw < 200 ? 1000 : Math.max(600, (cw - 2 * FIT_PAD) / READABLE_ZOOM);
       const targetHeight = ch < 200 ? 1200 : Math.max(500, (ch - 2 * FIT_PAD - TOP_OVERLAY) / READABLE_ZOOM);
       // 集約カードがあり、前後の抽出中でなければ WBS 順に並べる（開いた中身が元のカードの位置にまとまる）。
       // カードがない表示（タスクだけ）と抽出中は、従来どおり依存の流れに沿って並べる。
       let pos: Record<string, Position>;
+      let heads: WbsGroupHeader[] = [];
+      let grid = false;
       if (!isolateFocus && vnodes.some((n) => n.kind === 'aggregate')) {
         const bias = Math.max(4, Math.round(Math.sqrt(vnodes.length * 1.7))); // 俯瞰と同じ横長バイアス
-        pos = wbsGridLayout(
+        const g = wbsGridLayoutEx(
           vnodes.map((n) => wbsGridItem(n, wbsNames)),
           {
             cols: Math.max(1, Math.min(Math.floor(targetWidth / OVR_CW), bias)),
             cellW: OVR_CW,
             gapY: OVR_GAP_Y,
             groupGapY: OVR_GROUP_GAP_Y,
+            headerH: OVR_HEAD_H,
+            headers: headTops(vnodes),
           },
         );
+        pos = g.pos;
+        heads = g.headers;
+        grid = true;
       } else {
         pos = layoutSized(
           vnodes.map((n) => ({ id: n.id, ...autoNodeSize(n, wbsNames) })),
@@ -464,8 +610,15 @@ export function CanvasArea() {
         bounds.maxX = Math.max(bounds.maxX, p.x + s.w);
         bounds.maxY = Math.max(bounds.maxY, p.y + s.h);
       }
+      // 見出しの枠も範囲に含める（最初の見出しまで見える位置へフィットする）。
+      for (const h of heads) {
+        bounds.minX = Math.min(bounds.minX, h.x);
+        bounds.minY = Math.min(bounds.minY, h.y);
+        bounds.maxX = Math.max(bounds.maxX, h.x + h.w);
+        bounds.maxY = Math.max(bounds.maxY, h.y + h.h);
+      }
       autoGen.current += 1;
-      cache = { key: layoutKey, pos: new Map(Object.entries(pos)), gen: autoGen.current, bounds };
+      cache = { key: layoutKey, pos: new Map(Object.entries(pos)), gen: autoGen.current, bounds, heads, grid };
       autoCache.current = cache;
     }
     const pos = cache.pos;
@@ -474,7 +627,16 @@ export function CanvasArea() {
       const p = mv?.[n.id] ?? pos.get(n.id);
       return p ? { ...n, position: p } : n;
     });
-    return { nodes, auto: true, packed: false, gen: cache.gen, overLimit: false, bounds: cache.bounds };
+    return {
+      nodes,
+      auto: true,
+      packed: false,
+      grid: cache.grid,
+      gen: cache.gen,
+      overLimit: false,
+      bounds: cache.bounds,
+      headers: toGroupHeads(vnodes, cache.heads, wbsNames),
+    };
   }, [derived, layoutMode, layoutKey, moved, wbsNames, isolateFocus]);
   const displayNodes = view.nodes;
   const autoView = useRef<{
@@ -485,6 +647,7 @@ export function CanvasArea() {
     bounds: AutoBounds | null;
     nodes: VisibleNode[];
     count: number;
+    headers: GroupHead[];
   }>({
     auto: false,
     packed: false,
@@ -493,6 +656,7 @@ export function CanvasArea() {
     bounds: null,
     nodes: [],
     count: 0,
+    headers: [],
   });
   autoView.current = {
     auto: view.auto,
@@ -502,6 +666,7 @@ export function CanvasArea() {
     bounds: view.bounds,
     nodes: view.nodes,
     count: view.nodes.length,
+    headers: view.headers,
   };
 
   // 通電エフェクト: 直前に接続したエッジを一時的に「energized」にして電撃アニメを走らせる。
@@ -537,12 +702,48 @@ export function CanvasArea() {
   // 初期値を現在の値にして、マウント時・プロジェクト切替時に過去の展開で発火しないようにする。
   const seenExpandAt = useRef(lastExpanded?.at ?? 0);
 
+  // 選択・ホバー中のカードにつながる依存の線を強調し、それ以外を薄くする（emphasizeEdges）。
+  // ホバーは通り過ぎだけで線が点滅しないよう 100ms 遅らせる。前後の強調中はそちらの強調を優先する。
+  const selectedNodeId = useApp((s) => s.selection.taskId ?? s.selection.aggId ?? null);
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onNodeMouseEnter = useCallback((_e: unknown, node: Node) => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => {
+      hoverTimer.current = null;
+      setHoverId(node.id);
+    }, 100);
+  }, []);
+  const onNodeMouseLeave = useCallback(() => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    hoverTimer.current = null;
+    setHoverId(null);
+  }, []);
+  useEffect(
+    () => () => {
+      if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    },
+    [],
+  );
+  // 他ビューへ切り替えたあとにホバーが残らないようにする。
+  useEffect(() => {
+    if (!graphActive) setHoverId(null);
+  }, [graphActive]);
+  const activeId = useMemo(() => {
+    if (focus) return null;
+    const shown = (id: string | null) => (id !== null && displayNodes.some((n) => n.id === id) ? id : null);
+    return shown(hoverId) ?? shown(selectedNodeId);
+  }, [focus, hoverId, selectedNodeId, displayNodes]);
+  const baseEdges = useMemo(() => toRFEdges(derived.visibleEdges, energized), [derived, energized]);
+
   const [nodes, setNodes] = useState<Node<RFNodeData>[]>(() => toRFNodes(displayNodes));
-  const [edges, setEdges] = useState<Edge[]>(() => toRFEdges(derived.visibleEdges, energized));
+  const [edges, setEdges] = useState<Edge[]>(() => emphasizeEdges(baseEdges, activeId));
   useEffect(() => {
     setNodes((prev) => keepNodeRuntime(prev, withFlash(toRFNodes(displayNodes), revealIds)));
-    setEdges((prev) => keepSelected(prev, toRFEdges(derived.visibleEdges, energized)));
-  }, [derived, displayNodes, energized, revealIds]);
+  }, [displayNodes, revealIds]);
+  useEffect(() => {
+    setEdges((prev) => keepSelected(prev, emphasizeEdges(baseEdges, activeId)));
+  }, [baseEdges, activeId]);
 
   // フィルタ/前後/表示モードが変わったら、結果へ滑らかに自動フィット（余白に迷子にならない）。
   // タスク編集では発火しない（フィルタ状態のキーだけを監視）。
@@ -602,6 +803,27 @@ export function CanvasArea() {
     );
     if (b) fitReadable(500, b);
   }, [reveal, fitReadable]);
+
+  // 第1階層の見出しへ移動する: 見出しとその群のカードが画面に入る範囲へ（読める倍率を下回るなら見出し側を上端に合わせる）。
+  const jumpTo = useCallback(
+    (key: string) => {
+      const v = autoView.current;
+      const h = v.headers.find((x) => x.key === key);
+      if (!h) return;
+      const names = useApp.getState().project.wbsNames;
+      const b: AutoBounds = { minX: h.x, minY: h.y, maxX: h.x + h.w, maxY: h.y + h.h };
+      for (const n of v.nodes) {
+        if (topOf(n) !== key) continue;
+        const s = autoNodeSize(n, names);
+        b.minX = Math.min(b.minX, n.position.x);
+        b.minY = Math.min(b.minY, n.position.y);
+        b.maxX = Math.max(b.maxX, n.position.x + s.w);
+        b.maxY = Math.max(b.maxY, n.position.y + s.h);
+      }
+      fitReadable(500, b);
+    },
+    [fitReadable],
+  );
 
   // 保留中の展開（開いた WBS）を取り出して消す。中身が表示されていれば、その id と範囲を返す。
   // 古い保留（他ビュー表示中などで取りこぼしたもの）は無視する。
@@ -770,6 +992,38 @@ export function CanvasArea() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [ensureVisible]);
+
+  // ウィンドウ幅が大きく変わったら、自動配置の列数を取り直す（再配置後は上の fitReadable の effect がフィットする）。
+  // 判定は window.innerWidth で行う: 詳細パネルや絞り込みの開閉で変わるのはキャンバス幅だけで、カードを動かさない。
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onResize = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        const st = useApp.getState();
+        const base = layoutWin.current;
+        if (!autoCache.current || base <= 0 || selectGraphLayout(st) !== 'auto' || st.activeView !== 'graph') return;
+        if (Math.abs(window.innerWidth - base) / base > RELAYOUT_WIDTH_RATIO) setWidthNonce((n) => n + 1);
+      }, RELAYOUT_DEBOUNCE_MS);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+
+  // グラフが見えていない間に配置した（キャンバス幅が不明で既定幅のまま）か、見えていない間にウィンドウ幅が大きく変わったときは、
+  // 表示に戻ったときに配置を取り直す。マウント直後（最初の描画は幅が不明）もここで取り直す。
+  useEffect(() => {
+    if (!graphActive || !autoCache.current) return;
+    const cw = areaRef.current?.clientWidth ?? 0;
+    const base = layoutWin.current;
+    const unmeasured = layoutCw.current < 200 && cw >= 200;
+    const resized = base > 0 && Math.abs(window.innerWidth - base) / base > RELAYOUT_WIDTH_RATIO;
+    if (unmeasured || resized) setWidthNonce((n) => n + 1);
+  }, [graphActive]);
 
   // 1,500ノード超の表示は警告（§2.6 第一の防御）
   const warned = useRef(false);
@@ -1036,12 +1290,14 @@ export function CanvasArea() {
   return (
     <div
       ref={areaRef}
-      className={'canvas-area' + (connectMode ? ' connect-mode' : '')}
+      className={
+        'canvas-area' + (connectMode ? ' connect-mode' : '') + (view.grid && !focus ? ' wbs-grid' : '')
+      }
       onDoubleClick={onPaneDbl}
     >
       {focus ? <FocusBar /> : null}
       {showMany ? <ManyNodesBanner count={manyCount} onDismiss={dismissMany} /> : null}
-      <ConnectBar overLimit={view.overLimit} />
+      <ConnectBar overLimit={view.overLimit} heads={view.headers} onJump={jumpTo} />
       {showEmpty ? (
         <div
           className="graph-empty"
@@ -1096,6 +1352,8 @@ export function CanvasArea() {
         onEdgesDelete={onEdgesDelete}
         onNodeClick={onNodeClick}
         onNodeDoubleClick={onNodeDoubleClick}
+        onNodeMouseEnter={onNodeMouseEnter}
+        onNodeMouseLeave={onNodeMouseLeave}
         onlyRenderVisibleElements
         snapToGrid
         snapGrid={[15, 15]}
@@ -1124,6 +1382,40 @@ export function CanvasArea() {
           }}
         />
         <Controls showInteractive={!readOnly} />
+        {view.headers.length > 0 ? (
+          <ViewportPortal>
+            {view.headers.map((h) => {
+              const title = `「${h.label}」を 1 枚のカードにたたむ`;
+              return (
+                <div
+                  key={h.key}
+                  className="wbs-group-head"
+                  data-testid="wbs-group-head"
+                  data-key={h.key}
+                  style={{ transform: `translate(${h.x}px, ${h.y}px)`, width: h.w, height: h.h - 8 }}
+                >
+                  <span className="wbs-group-bar" style={{ background: h.color }} />
+                  <span className="wbs-group-label" title={h.label}>
+                    {h.label}
+                  </span>
+                  <button
+                    type="button"
+                    className="wbs-group-fold nodrag nopan"
+                    data-testid="wbs-group-fold"
+                    title={title}
+                    aria-label={title}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      foldGroup(h.key);
+                    }}
+                  >
+                    たたむ
+                  </button>
+                </div>
+              );
+            })}
+          </ViewportPortal>
+        ) : null}
       </ReactFlow>
       <div className="canvas-status" data-testid="canvas-status">
         {reveal && revealCount > 0 ? (

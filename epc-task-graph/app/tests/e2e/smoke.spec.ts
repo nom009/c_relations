@@ -514,3 +514,90 @@ test("カードとタスクが混在する自動配置でも、開いた中身�
   expect(geo.beforeBottom).toBeLessThanOrEqual(geo.bandTop + 1);
   expect(geo.afterTop).toBeGreaterThanOrEqual(geo.bandBottom - 1);
 });
+
+// WBS 順の配置: 開いた最上位 WBS（第1階層）に見出しが付き、「工程へ移動」で見出しへ移動、「たたむ」で 1 枚のカードに戻る。
+// 選んだカードの依存の線は強調され、ほかの線は薄くなる。
+test("WBS 順の配置: 第1階層の見出し・たたむ・工程へ移動・選んだカードの線の強調", async ({ page }) => {
+  await page.goto("/");
+  await openEditor(page);
+  await page.waitForFunction(() => !!(window as any).__APP);
+  await page.evaluate(() => (window as any).__APP.getState().generateDemo());
+  await expect.poll(async () => (await counts(page)).tasks).toBe(4000);
+  await expect.poll(async () => await page.locator(".agg-card").count()).toBeGreaterThan(10);
+  await page.evaluate(() => {
+    const s = (window as any).__APP.getState();
+    s.setGraphLayout("auto");
+    s.setExpandLevel(2);
+  });
+
+  // 第2階層まで開くと、最上位の WBS ごとに見出しが付く（見出しが 2 つ以上あるので「工程へ移動」も出る）。
+  const heads = page.getByTestId("wbs-group-head");
+  const head = (key: string) => page.locator(`[data-testid="wbs-group-head"][data-key="${key}"]`);
+  await expect.poll(async () => await heads.count()).toBeGreaterThanOrEqual(2);
+  await expect(head("1")).toHaveCount(1);
+  await expect(page.getByTestId("wbs-jump")).toBeVisible();
+  await expect(page.locator(".canvas-area.wbs-grid")).toHaveCount(1);
+
+  // 見出しの大きさ（画面上の高さ）と、描画域に対する位置。
+  const headBox = (key: string) =>
+    page.evaluate((k) => {
+      const el = document.querySelector(`[data-testid="wbs-group-head"][data-key="${k}"]`);
+      const area = document.querySelector(".canvas-area");
+      if (!el || !area) return null;
+      const r = el.getBoundingClientRect();
+      const a = area.getBoundingClientRect();
+      return { top: r.top - a.top, left: r.left - a.left, bottom: a.bottom - r.bottom, h: r.height };
+    }, key);
+
+  // 縮小して見出しを小さくしてから移動する（移動で読める倍率へ戻ることを確かめる）。
+  for (let i = 0; i < 2; i++) {
+    await page.locator(".react-flow__controls-zoomout").click();
+    await page.waitForTimeout(300);
+  }
+  const small = await headBox("3");
+  expect(small).not.toBeNull();
+  await page.getByTestId("wbs-jump").selectOption("3");
+  await expect
+    .poll(
+      async () => {
+        const b = await headBox("3");
+        return !!b && !!small && b.top >= -1 && b.left >= -1 && b.bottom >= -1 && b.h > small.h * 1.3;
+      },
+      { timeout: 8000 },
+    )
+    .toBe(true);
+
+  // 「たたむ」: その第1階層が 1 枚のカードに戻り、見出しは消える。
+  await head("3").getByTestId("wbs-group-fold").click();
+  await expect.poll(async () => await head("3").count(), { timeout: 8000 }).toBe(0);
+  const card3 = page.locator(".agg-card").filter({ has: page.locator(".agg-prefix", { hasText: /^3$/ }) });
+  await expect.poll(async () => await card3.count(), { timeout: 8000 }).toBeGreaterThan(0);
+
+  // 選んだカードにつながる線は強調（edge-active）され、ほかの線は薄くなる（edge-faint）。選択を外すと元に戻る。
+  await page.mouse.move(0, 0);
+  const edgeSource = () =>
+    page.evaluate(() => {
+      const el = document.querySelector(".react-flow__edge");
+      if (!el) return "";
+      const raw = el.getAttribute("data-id") ?? (el.getAttribute("data-testid") ?? "").replace(/^rf__edge-/, "");
+      return raw.replace(/^e::/, "").split("->")[0];
+    });
+  await expect.poll(edgeSource, { timeout: 8000 }).not.toBe("");
+  const srcId = await edgeSource();
+  await expect(page.locator(".react-flow__edge.edge-faint")).toHaveCount(0);
+  // 線の端のカードは画面外のこともあるため、クリックと同じストアの選択で選ぶ。
+  await page.evaluate(
+    (id) =>
+      (window as any).__APP.getState().setSelection(id.startsWith("wbs::") ? { aggId: id } : { taskId: id }),
+    srcId,
+  );
+  await expect.poll(async () => await page.locator(".react-flow__edge.edge-active").count()).toBeGreaterThan(0);
+  await expect.poll(async () => await page.locator(".react-flow__edge.edge-faint").count()).toBeGreaterThan(0);
+  // マウスを外しても、選択中のカードの線の強調は残る。
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(300);
+  await expect(page.locator(".react-flow__edge.edge-active").first()).toBeAttached();
+  await page.evaluate(() => (window as any).__APP.getState().setSelection({}));
+  await expect.poll(async () => await page.locator(".react-flow__edge.edge-faint").count()).toBe(0);
+  await expect(page.locator(".react-flow__edge.edge-active")).toHaveCount(0);
+});
