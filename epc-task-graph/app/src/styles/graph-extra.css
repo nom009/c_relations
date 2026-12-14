@@ -6,7 +6,6 @@
 }
 .ms-node.critical {
   border-color: var(--danger);
-  background: var(--danger-border);
 }
 .lod-node.critical {
   outline: 2px solid var(--danger);
@@ -524,6 +523,12 @@
 /* つなぐモードの始点ノード: 回路が起動待ちで脈動 */
 .task-node.connect-src,
 .lod-node.connect-src {
+  outline: 2px solid var(--fx-circuit);
+  outline-offset: 2px;
+  animation: connectPulse 1.1s ease-in-out infinite;
+}
+/* マイルストーンは外枠でなく菱形そのものに回路の輪郭を付ける */
+.ms-wrap.connect-src .ms-node {
   outline: 2px solid var(--fx-circuit);
   outline-offset: 2px;
   animation: connectPulse 1.1s ease-in-out infinite;

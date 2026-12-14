@@ -143,16 +143,38 @@
   border-radius: 3px;
 }
 
+/* マイルストーン（ガントと同じ表現）: 未完了は中抜き・完了は塗りつぶし・CP は赤枠（graph-extra.css） */
 .ms-node {
   position: relative;
   width: 26px;
   height: 26px;
-  background: var(--warn-bright);
-  border: 1.5px solid var(--warn-strong);
+  background: var(--surface);
+  border: 2px solid var(--warn);
   transform: rotate(45deg);
   border-radius: 3px;
 }
-.ms-node.sel {
+.ms-node.done {
+  background: var(--muted);
+  border-color: var(--ink-soft);
+}
+.ms-wrap.dim {
+  opacity: 0.15;
+}
+.ms-wrap.outside {
+  opacity: 0.6;
+}
+.ms-wrap.outside .ms-node {
+  border-style: dashed;
+}
+.ms-wrap.related .ms-node {
+  box-shadow: 0 0 0 2px var(--rel);
+}
+.ms-wrap.related.origin .ms-node {
+  box-shadow: 0 0 0 3px var(--rel-origin);
+}
+/* 選択（アクセント色のリング）は関係ハイライトより優先する */
+.ms-wrap .ms-node.sel,
+.ms-wrap.related.origin .ms-node.sel {
   box-shadow: 0 0 0 2px var(--accent);
 }
 .ms-wrap {
@@ -163,14 +185,35 @@
   align-items: center;
   justify-content: center;
 }
-.ms-label {
+/* 名前＋日付は菱形の下に左揃え（自動配置が確保する枠は左上起点で右へ伸びるため、枠内に収まる） */
+.ms-text {
   position: absolute;
-  top: 32px;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-size: var(--fs-2xs);
+  top: 37px;
+  left: 0;
+  width: 156px;
+  text-align: left;
+}
+.ms-label {
+  font-size: var(--fs-xs);
+  line-height: 1.25;
+  color: var(--ink);
+  font-weight: 600;
+  white-space: normal;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.ms-date {
+  margin-top: 1px;
+  font-size: var(--fs-xs);
+  line-height: 1.25;
   color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* 集約カード（俯瞰の主役・§2.11）: ヘッダの色ブロックで工種主体、大きな件数で規模を一目化。 */

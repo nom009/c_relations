@@ -6,8 +6,20 @@ import { memo } from 'react';
 import { Handle, Position, useStore as useRFStore, type NodeProps } from '@xyflow/react';
 import { DISC_COLOR } from '../adapters/reactflow';
 import { DISC_COLOR_ON, wbsNameOf, wbsParentPath, type VisibleAggregateNode, type VisibleTaskNode } from '../domain';
-import { useApp } from '../store/store';
+import { shortDate } from '../domain/insights';
+import { selectCpm } from '../store/selectors';
+import { useApp, selectActiveCalendar } from '../store/store';
 import { CircuitTrace } from './circuitFx';
+
+// 世代バッジ（起点/上流N/下流N）。関係ハイライト時に「自分の何世代先/前か」を一目化。
+function GenBadge({ n }: { n: VisibleTaskNode }) {
+  if (!n.related || n.gen == null) return null;
+  return (
+    <span className={'gen-badge' + (n.gen === 0 ? ' origin' : n.gen < 0 ? ' up' : ' down')}>
+      {n.gen === 0 ? '起点' : n.gen < 0 ? `▲${-n.gen}` : `▼${n.gen}`}
+    </span>
+  );
+}
 
 export const TaskNode = memo(function TaskNode({ id, data }: NodeProps) {
   const n = (data as { n: VisibleTaskNode }).n;
@@ -54,14 +66,6 @@ export const TaskNode = memo(function TaskNode({ id, data }: NodeProps) {
     .filter(Boolean)
     .join(' ');
 
-  // 世代バッジ（起点/上流N/下流N）。関係ハイライト時に「自分の何世代先/前か」を一目化。
-  const genBadge =
-    n.related && n.gen != null ? (
-      <span className={'gen-badge' + (n.gen === 0 ? ' origin' : n.gen < 0 ? ' up' : ' down')}>
-        {n.gen === 0 ? '起点' : n.gen < 0 ? `▲${-n.gen}` : `▼${n.gen}`}
-      </span>
-    ) : null;
-
   const commit = (val: string) => {
     const v = (val || '').trim();
     if (v) useApp.getState().updateTask(id, { name: v });
@@ -71,7 +75,7 @@ export const TaskNode = memo(function TaskNode({ id, data }: NodeProps) {
   return (
     <div className={cls}>
       <div className="disc-bar" style={{ background: color }} />
-      {genBadge}
+      <GenBadge n={n} />
       <Handle type="target" position={Position.Left} />
       {editing ? (
         <input
@@ -110,12 +114,45 @@ export const TaskNode = memo(function TaskNode({ id, data }: NodeProps) {
 export const MilestoneNode = memo(function MilestoneNode({ id, data }: NodeProps) {
   const n = (data as { n: VisibleTaskNode }).n;
   const t = n.task;
+  const zoom = useRFStore((s) => s.transform[2]);
   const selected = useApp((s) => s.selection.taskId === id);
+  const connectSrc = useApp((s) => s.connectSource === id); // つなぐモードの始点
+  // 日付の文字列だけを購読する（CPM の入力が変わらなければ selectCpm はキャッシュを返す）
+  const finish = useApp(
+    (s) => selectCpm(s.tasks, s.dependencies, s.project.dataDate, selectActiveCalendar(s)).byTask.get(id)?.finishDate,
+  );
+  const lod = zoom < 0.4;
+  const done = t.status === 'DONE';
+  const dateText = finish ? `${done ? '完了' : '予定'} ${shortDate(finish)}` : '';
+
+  const cls = [
+    'ms-wrap',
+    n.dim ? 'dim' : '',
+    n.outside ? 'outside' : '',
+    n.isOrigin ? 'origin' : '',
+    n.related ? 'related' : '',
+    connectSrc ? 'connect-src' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  // 縮小時は菱形だけ（名前は読めないので省いて煩雑さを減らす）。選択中は読めるように出す。
+  const detail = !lod || selected;
   return (
-    <div className="ms-wrap">
+    <div className={cls} title={dateText ? `${t.name}\n${dateText}` : t.name}>
+      {detail ? <GenBadge n={n} /> : null}
       <Handle type="target" position={Position.Left} />
-      <div className={'ms-node' + (selected ? ' sel' : '') + (n.critical ? ' critical' : '')} />
-      <div className="ms-label">{t.name}</div>
+      <div
+        className={
+          'ms-node' + (selected ? ' sel' : '') + (n.critical ? ' critical' : '') + (done ? ' done' : '')
+        }
+      />
+      {detail ? (
+        <div className="ms-text">
+          <div className="ms-label">{t.name}</div>
+          {dateText ? <div className="ms-date">{dateText}</div> : null}
+        </div>
+      ) : null}
       <Handle type="source" position={Position.Right} />
     </div>
   );

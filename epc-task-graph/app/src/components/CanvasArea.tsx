@@ -110,7 +110,7 @@ function shiftInto(start: number, size: number, min: number, max: number, pad: n
 function autoNodeSize(n: VisibleNode, names?: Record<string, string>): { w: number; h: number } {
   // 集約カードは名称・上位名称が最大2行ずつで高さが変わるため、文字幅から見積もる（layout/aggCardSize.ts）。
   if (n.kind === 'aggregate') return { w: AGG_CARD_W, h: aggCardHeight(n.prefix, names) };
-  return n.task.isMilestone ? { w: 160, h: 40 } : { w: 186, h: 72 };
+  return n.task.isMilestone ? { w: 160, h: 80 } : { w: 186, h: 72 };
 }
 
 interface AutoBounds {

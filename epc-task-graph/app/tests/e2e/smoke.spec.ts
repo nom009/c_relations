@@ -381,3 +381,45 @@ test("右端のタスクを選んでも詳細パネルに隠れない", async ({
     })
     .toBe(true);
 });
+
+// マイルストーンは名前の下に予定日を出し、絞り込み（淡色表示）の対象にもなる。
+test("マイルストーンに名前と予定日が出て、絞り込みで淡色になる", async ({ page }) => {
+  await page.goto("/");
+  await openEditor(page);
+  await page.waitForFunction(() => !!(window as any).__APP);
+
+  await page.evaluate(async () => {
+    const app = (window as any).__APP;
+    await app.getState().newProject("MSテスト");
+    const s = () => app.getState();
+    const A = s().addTask(
+      { name: "据付", durationDays: 3, discipline: "E", position: { x: 0, y: 0 } },
+      { edit: false },
+    );
+    const M = s().addTask(
+      { name: "完成", isMilestone: true, discipline: "P", position: { x: 260, y: 0 } },
+      { edit: false },
+    );
+    s().addDependencyChecked(A.id, M.id);
+    s().setSelection({ taskId: null });
+  });
+  // 追加後の自動フィットで簡易表示（zoom<0.4）にならず、カードが描画されるのを待つ。
+  await expect(page.locator(".task-node")).toHaveCount(1);
+
+  const ms = page.locator(".react-flow__node-milestone");
+  await expect(ms).toHaveCount(1);
+  await expect(ms.locator(".ms-label")).toHaveText("完成");
+  await expect(ms.locator(".ms-date")).toHaveText(
+    /予定 \d+\/\d+|完了 \d+\/\d+|予定 \d{4}\/\d+\/\d+/,
+  );
+  await expect(ms.locator(".ms-wrap")).not.toHaveClass(/\bdim\b/);
+
+  // 工種 E だけに絞る（淡色表示）: 工種 P のマイルストーンは薄くなり、E のタスクは残る。
+  await page.evaluate(() => {
+    const s = (window as any).__APP.getState();
+    s.setDisplayMode("DIM");
+    s.setFilter({ disciplines: ["E"] });
+  });
+  await expect(ms.locator(".ms-wrap")).toHaveClass(/\bdim\b/);
+  await expect(page.locator(".task-node")).not.toHaveClass(/\bdim\b/);
+});
