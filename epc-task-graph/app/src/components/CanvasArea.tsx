@@ -699,6 +699,8 @@ export function CanvasArea() {
   }, [reveal]);
   const revealIds = reveal?.ids ?? null;
   const revealPending = useRef<{ prefix: string; at: number } | null>(null);
+  // 見出しの「たたむ」の保留: 再配置後に全体へ戻さず、たたんだカードへ移動する。
+  const foldPending = useRef<{ id: string; at: number } | null>(null);
   // 初期値を現在の値にして、マウント時・プロジェクト切替時に過去の展開で発火しないようにする。
   const seenExpandAt = useRef(lastExpanded?.at ?? 0);
 
@@ -841,6 +843,17 @@ export function CanvasArea() {
     return bounds ? { prefix: r.prefix, ids, bounds } : null;
   }, []);
 
+  // 保留中の「たたむ」を取り出して消す。たたんだカードが表示されていれば、その範囲を返す。
+  const takeFold = useCallback((): AutoBounds | null => {
+    const f = foldPending.current;
+    foldPending.current = null;
+    if (!f || Date.now() - f.at > REVEAL_MAX_AGE_MS) return null;
+    return boundsOf(
+      autoView.current.nodes.filter((n) => n.id === f.id),
+      useApp.getState().project.wbsNames,
+    );
+  }, []);
+
   // 展開の検知（マウント・プロジェクト切替では発火しない）。自動配置・上限超・俯瞰では、
   // それぞれのフィット（下）が保留を受け取る。保存位置ではここで開いた中身へ移動して強調する。
   useEffect(() => {
@@ -887,14 +900,15 @@ export function CanvasArea() {
       const st = useApp.getState();
       // 展開直後は、開いた中身（集約カード・タスク）へ移動して強調する（フォーカスの中央寄せより優先）。
       const r = takeReveal();
+      const folded = takeFold();
       if (r) {
         fitReadable(first ? 0 : 500, r.bounds);
         showReveal(r.prefix, r.ids);
       } else if (st.viewSpec.focus) st.runners.centerSelected?.();
-      else fitReadable(first ? 0 : 500);
+      else fitReadable(first ? 0 : 500, folded ?? undefined);
     }, 90);
     return () => clearTimeout(id);
-  }, [layoutGen, autoOn, overLimit, graphActive, fitReadable, takeReveal, showReveal]);
+  }, [layoutGen, autoOn, overLimit, graphActive, fitReadable, takeReveal, takeFold, showReveal]);
 
   // 俯瞰（全集約のグリッド整列）は view.gen が変わらないため、展開・階層変更・再配置のたびにここで全体へフィットし直す。
   // 俯瞰でなくなったら null に戻し、後で俯瞰へ入ったときにもフィットする。グラフ非表示中は表示に戻ったときまで保留する。
@@ -909,13 +923,14 @@ export function CanvasArea() {
     if (!graphActive || fittedPack.current === packKey) return;
     const id = setTimeout(() => {
       fittedPack.current = packKey;
+      takeFold(); // 俯瞰は全体を見せる（保留だけ消す）
       fitReadable(500);
       // 俯瞰は全カードが見えているので、中身へ寄らず全体を見せたまま強調だけ行う。
       const r = takeReveal();
       if (r) showReveal(r.prefix, r.ids);
     }, 90);
     return () => clearTimeout(id);
-  }, [packKey, graphActive, fitReadable, takeReveal, showReveal]);
+  }, [packKey, graphActive, fitReadable, takeReveal, takeFold, showReveal]);
 
   // 保存位置の初回表示・プロジェクト切替時のフィット（自動配置・上限超は上のフィットが行う）。
   // ReactFlow の fitView プロップは使わず、読める倍率の規則をここでも適用する。
@@ -1406,6 +1421,7 @@ export function CanvasArea() {
                     aria-label={title}
                     onClick={(e) => {
                       e.stopPropagation();
+                      foldPending.current = { id: `wbs::${h.key}`, at: Date.now() };
                       foldGroup(h.key);
                     }}
                   >
