@@ -222,16 +222,19 @@
   letter-spacing: 0.3px;
   text-shadow: 0 1px 1px color-mix(in srgb, var(--shade) 18%, transparent);
 }
-/* WBS 名称（長いものは省略。全文は title） */
+/* WBS 名称（カード本体に太字で最大2行。全文はカードの title） */
 .agg-card .agg-name {
-  flex: 1 1 auto;
-  min-width: 0;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+  margin-bottom: 7px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  text-shadow: 0 1px 1px color-mix(in srgb, var(--shade) 18%, transparent);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 .agg-card .agg-count {
   margin-left: auto;
@@ -254,14 +257,18 @@
 .agg-card .agg-body {
   padding: 7px 10px 9px;
 }
-/* 上位 WBS の名称（同名 WBS の見分け用。長いものは省略、全文はカードの title） */
+/* 上位 WBS の名称を「上位 › 中位 ›」のパンくずで名称の上に表示（同名 WBS の見分け用。最大2行） */
 .agg-card .agg-parent {
-  margin-bottom: 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin-bottom: 2px;
   font-size: var(--fs-xs);
+  line-height: 1.35;
   color: var(--muted);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 .agg-bars {
   display: flex;

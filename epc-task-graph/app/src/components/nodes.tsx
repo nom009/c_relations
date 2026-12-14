@@ -135,12 +135,17 @@ function dominantDiscipline(d: VisibleAggregateNode['disc']): 'E' | 'P' | 'C' | 
 export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps) {
   const n = (data as { n: VisibleAggregateNode }).n;
   const wbsName = useApp((s) => wbsNameOf(n.prefix, s.project.wbsNames)); // WBS 名称（無ければ ''）
-  // 上位 WBS の名称（同名の WBS を見分ける。例: 詳細設計の「機器」と調達の「機器」）。
+  // 上位 WBS の名称（同名の WBS を見分ける。例: 詳細設計の「機器」と調達の「機器」）。名称の上にパンくずで出す。
   const parentPath = useApp((s) => wbsParentPath(n.prefix, s.project.wbsNames));
   const fullName = [parentPath, wbsName].filter(Boolean).join(' › ');
   const parentLine = parentPath ? (
     <div className="agg-parent" data-testid="agg-parent">
-      上位：{parentPath}
+      {`${parentPath} ›`}
+    </div>
+  ) : null;
+  const nameLine = wbsName ? (
+    <div className="agg-name" data-testid="agg-name">
+      {wbsName}
     </div>
   ) : null;
   // 赤枠は CP 強調トグル ON の時だけ。CP バッジは"含む"というデータなので常時表示。
@@ -160,15 +165,11 @@ export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps
         <Handle type="target" position={Position.Left} />
         <div className="agg-head" style={{ background: '#64748b' }}>
           <span className="agg-prefix">⋯ {n.prefix}</span>
-          {wbsName ? (
-            <span className="agg-name" title={wbsName}>
-              {wbsName}
-            </span>
-          ) : null}
           <span className="agg-count">{n.count}</span>
         </div>
         <div className="agg-body">
           {parentLine}
+          {nameLine}
           <div className="agg-foot">内部に続く経路</div>
         </div>
         <Handle type="source" position={Position.Right} />
@@ -187,17 +188,13 @@ export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps
       <Handle type="target" position={Position.Left} />
       <div className="agg-head" style={{ background: domColor }}>
         <span className="agg-prefix">{n.prefix}</span>
-        {wbsName ? (
-          <span className="agg-name" title={wbsName}>
-            {wbsName}
-          </span>
-        ) : null}
         <span className="agg-count">{n.count}</span>
         {n.hasMilestone ? <span className="agg-ms" title="マイルストーンを含む">◆</span> : null}
         {n.hasCritical ? <span className="agg-cp" title="クリティカルなタスクを含む">CP</span> : null}
       </div>
       <div className="agg-body">
         {parentLine}
+        {nameLine}
         <div className="agg-bars">
           {seg(n.disc.E, 'E')}
           {seg(n.disc.P, 'P')}

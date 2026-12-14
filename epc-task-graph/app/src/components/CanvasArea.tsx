@@ -96,7 +96,8 @@ function shiftInto(start: number, size: number, min: number, max: number, pad: n
   return max - pad - (start + size);
 }
 function autoNodeSize(n: VisibleNode): { w: number; h: number } {
-  if (n.kind === 'aggregate') return { w: 172, h: 120 };
+  // 集約カードは名称・上位名称が最大2行ずつで高さが変わる（実データで最大およそ140px）。
+  if (n.kind === 'aggregate') return { w: 172, h: 140 };
   return n.task.isMilestone ? { w: 160, h: 40 } : { w: 186, h: 72 };
 }
 

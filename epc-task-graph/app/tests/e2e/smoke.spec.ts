@@ -130,9 +130,16 @@ test("4,000デモ生成→ISOLATEフィルタで可視数が大幅に減る（§
   await page.evaluate(() => (window as any).__APP.getState().setExpandLevel(2));
   await expect(current).toHaveText("第2階層まで");
 
-  // 上位 WBS に名称があれば、カードにその名称が出る（同名の WBS を見分ける）。
-  await page.evaluate(() => (window as any).__APP.getState().setWbsNames({ "1": "設計" }));
-  await expect(page.getByTestId("agg-parent").first()).toHaveText("上位：設計");
+  // 上位 WBS に名称があれば、カードに「上位 ›」のパンくずが出る（同名の WBS を見分ける）。
+  // 自身の名称はカード本体の agg-name に出る。
+  await page.evaluate(() => {
+    const names: Record<string, string> = { "1": "設計" };
+    for (let a = 1; a <= 6; a++)
+      for (let b = 1; b <= 5; b++) names[`${a}.${b}`] = `機器${a}.${b}`;
+    (window as any).__APP.getState().setWbsNames(names);
+  });
+  await expect(page.getByTestId("agg-parent").first()).toHaveText("設計 ›");
+  await expect(page.getByTestId("agg-name").first()).toHaveText(/^機器\d\.\d$/);
 
   // ISOLATE + 担当1部署でフィルタ
   const visible = await page.evaluate(() => {
