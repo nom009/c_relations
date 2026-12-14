@@ -20,7 +20,7 @@ import {
   type GraphFilter,
 } from "../domain";
 import { shortDate } from "../domain/insights";
-import { useCpm, useVisibleGraph } from "../store/hooks";
+import { useCpm, useCurrentWbsLevel, useVisibleGraph } from "../store/hooks";
 import { CanvasArea } from "./CanvasArea";
 import { TableView } from "./table/TableView";
 import { GanttView } from "./gantt/GanttView";
@@ -221,7 +221,7 @@ function HelpButton() {
               <kbd>Enter</kbd> 名前を編集 ／ <kbd>F</kbd> 全体を表示 ／ <kbd>1</kbd>〜<kbd>3</kbd> WBSの展開レベル
             </li>
             <li>
-              <kbd>E</kbd> 集約を展開 ／ <kbd>[</kbd> <kbd>]</kbd> ハイライトの世代を増減
+              <kbd>E</kbd> 集約を1階層展開 ／ <kbd>[</kbd> <kbd>]</kbd> ハイライトの世代を増減
             </li>
             <li>
               <kbd>Delete</kbd> 削除 ／ <kbd>{MOD_LABEL}</kbd>+<kbd>Z</kbd> 元に戻す
@@ -299,20 +299,22 @@ const LEVEL_OPTIONS = [
 function LevelSelect() {
   const tasks = useApp((s) => s.tasks);
   const counts = useMemo(() => LEVEL_OPTIONS.map((o) => cardCountForLevel(tasks, o.level)), [tasks]);
+  const current = useCurrentWbsLevel();
+  // 閉じた状態ではいまの表示階層を出す（個別に展開・折り畳みした後は「表示階層」）。
+  const currentLabel = current === "all" ? "すべて展開" : current ? `第${current}階層まで` : "表示階層";
   return (
     <select
       className="graph-density"
       aria-label="工程の表示階層"
-      title="（ ）内は並ぶカードの数（WBS のまとめ＋個別タスク・絞り込み前）"
-      defaultValue=""
+      title="いまの表示階層。（ ）内は並ぶカードの数（WBS のまとめ＋個別タスク・絞り込み前）"
+      value=""
       onChange={(e) => {
         const o = LEVEL_OPTIONS.find((x) => x.value === e.target.value);
         if (o) useApp.getState().setExpandLevel(o.level);
-        e.target.value = "";
       }}
     >
-      <option value="" disabled>
-        表示階層
+      <option value="" disabled hidden>
+        {currentLabel}
       </option>
       {LEVEL_OPTIONS.map((o, i) => (
         <option key={o.value} value={o.value}>

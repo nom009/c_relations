@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cardCountForLevel, initialViewStateFor, LARGE_PROJECT_TASKS, makeTask, wbsCodesWithAncestors, wbsLabel, wbsNameOf } from '../../src/domain';
+import { cardCountForLevel, collapsedAfterExpand, collapsedForLevel, currentWbsLevel, initialViewStateFor, LARGE_PROJECT_TASKS, makeTask, wbsCodesWithAncestors, wbsLabel, wbsNameOf, wbsParentPath } from '../../src/domain';
 
 describe('WBS 名称ヘルパー', () => {
   it('wbsLabel: 名称があれば「コード 名称」、無ければコードのみ', () => {
@@ -50,5 +50,47 @@ describe('cardCountForLevel: 表示階層ごとのカード数', () => {
     expect(cardCountForLevel(tasks, 2)).toBe(6); // 1 直下2件, 1.1, 1.2, 2.1, 未設定
     expect(cardCountForLevel(tasks, 3)).toBe(8); // 1 直下2件, 1.1 の2件, 1.2.1, 1.2.2, 2.1.1, 未設定
     expect(cardCountForLevel(tasks, 99)).toBe(tasks.length);
+  });
+});
+
+describe('currentWbsLevel: いまの折り畳み状態に当たる表示階層', () => {
+  const tasks = ['1', '1.1', '1.2.1', '1.2.2', '2.1.1'].map((wbsCode) => makeTask({ wbsCode }));
+  it('第1〜3階層の折り畳みと一致すればその階層、何も畳んでいなければ all', () => {
+    expect(currentWbsLevel(tasks, collapsedForLevel(tasks, 1))).toBe(1);
+    expect(currentWbsLevel(tasks, collapsedForLevel(tasks, 2))).toBe(2);
+    expect(currentWbsLevel(tasks, [...collapsedForLevel(tasks, 3)].reverse())).toBe(3); // 順序は問わない
+    expect(currentWbsLevel(tasks, [])).toBe('all');
+  });
+  it('個別に展開・折り畳みした状態はどの階層にも当たらない（null）', () => {
+    const lv2 = collapsedForLevel(tasks, 2);
+    expect(currentWbsLevel(tasks, lv2.slice(1))).toBeNull();
+    expect(currentWbsLevel(tasks, [...lv2, '9'])).toBeNull();
+  });
+});
+
+describe('collapsedAfterExpand: 集約カードを1段だけ開く', () => {
+  const tasks = ['5', '5.1', '5.1', '5.2.1', '5.2.2', '6.1.1', '7.1', '7.1'].map((wbsCode) => makeTask({ wbsCode }));
+  it('開いた WBS の直下の WBS を畳み、直属のタスクは個別に出す', () => {
+    expect(currentWbsLevel(tasks, collapsedAfterExpand(tasks, ['5', '6', '7'], '5'))).toBeNull();
+    expect(collapsedAfterExpand(tasks, ['5', '6', '7'], '5')).toEqual(['6', '7', '5.1', '5.2']);
+    expect(collapsedAfterExpand(tasks, ['5.1', '5.2'], '5.2')).toEqual(['5.1', '5.2.1', '5.2.2']);
+  });
+  it('直下が WBS 1つだけのときは見た目が変わらないので、さらに開く', () => {
+    expect(collapsedAfterExpand(tasks, ['5', '6', '7'], '6')).toEqual(['5', '7']); // 6 → 6.1 → 6.1.1 のタスク
+    expect(collapsedAfterExpand(tasks, ['5', '6', '7'], '7')).toEqual(['5', '6']); // 7 → 7.1 → タスク2件
+  });
+});
+
+describe('wbsParentPath: 上位 WBS の名称', () => {
+  const names = { '5': '詳細設計', '6': '調達', '6.3': '機器' };
+  it('上位の名称を上から順に › でつなぐ（名称の無い階層はコード）', () => {
+    expect(wbsParentPath('5.6', names)).toBe('詳細設計');
+    expect(wbsParentPath('6.3.1', names)).toBe('調達 › 機器');
+    expect(wbsParentPath('5.1.2', names)).toBe('詳細設計 › 5.1');
+  });
+  it('最上位の WBS、または上位に名称が無いときは空', () => {
+    expect(wbsParentPath('5', names)).toBe('');
+    expect(wbsParentPath('7.1', names)).toBe('');
+    expect(wbsParentPath('5.6', undefined)).toBe('');
   });
 });

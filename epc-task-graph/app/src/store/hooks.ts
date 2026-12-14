@@ -1,6 +1,7 @@
 // ============================================================================
 // 導出値フック: 全ビュー共通の参照経路（CPM・テーブル行・選択タスク・担当候補）を1か所に集約。
 // ============================================================================
+import { useMemo } from 'react';
 import { useApp, selectActiveCalendar } from './store';
 import {
   selectAssigneeOptions,
@@ -9,7 +10,7 @@ import {
   selectTaskIndex,
   selectVisibleGraph,
 } from './selectors';
-import { todayIso, type CpmResult, type DeriveResult, type TableResult, type Task } from '../domain';
+import { currentWbsLevel, todayIso, type CpmResult, type DeriveResult, type TableResult, type Task } from '../domain';
 
 export function useCpm(): CpmResult {
   const tasks = useApp((s) => s.tasks);
@@ -17,6 +18,13 @@ export function useCpm(): CpmResult {
   const dataDate = useApp((s) => s.project.dataDate);
   const calendar = useApp(selectActiveCalendar);
   return selectCpm(tasks, deps, dataDate, calendar);
+}
+
+// いまの表示階層（第1〜3階層・すべて展開・個別に変更済み=null）。表示階層の選択欄と左パネルで共有する。
+export function useCurrentWbsLevel(): 1 | 2 | 3 | 'all' | null {
+  const tasks = useApp((s) => s.tasks);
+  const collapsed = useApp((s) => s.viewSpec.collapsedWbs);
+  return useMemo(() => currentWbsLevel(tasks, collapsed), [tasks, collapsed]);
 }
 
 // キャンバスと左パネル統計が同じ表示グラフを共有する（§2.6）。

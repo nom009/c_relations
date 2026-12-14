@@ -254,6 +254,15 @@
 .agg-card .agg-body {
   padding: 7px 10px 9px;
 }
+/* 上位 WBS の名称（同名 WBS の見分け用。長いものは省略、全文はカードの title） */
+.agg-card .agg-parent {
+  margin-bottom: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
 .agg-bars {
   display: flex;
   height: 7px;

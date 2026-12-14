@@ -41,6 +41,46 @@ export function cardCountForLevel(tasks: Task[], level: number): number {
   return set.size + singles;
 }
 
+// いまの折り畳み状態がどの表示階層に当たるか。何も畳んでいなければ 'all'、
+// 第1〜3階層のどれとも一致しない（個別に展開・折り畳みした）ときは null。
+export function currentWbsLevel(tasks: Task[], collapsed: readonly string[]): 1 | 2 | 3 | 'all' | null {
+  if (collapsed.length === 0) return 'all';
+  const cur = new Set(collapsed);
+  for (const level of [1, 2, 3] as const) {
+    const want = collapsedForLevel(tasks, level);
+    if (want.length === cur.size && want.every((p) => cur.has(p))) return level;
+  }
+  return null;
+}
+
+// 集約カードを1段だけ開いた折り畳み集合（MS Project でアウトラインを1段開くのと同じ）。
+// prefix を外し、その直下の WBS を畳む。prefix 直属のタスクは個別に出る。
+// 直下が WBS 1つだけ（直属タスクなし）のときは、見た目が変わらないのでさらに1段開く。
+export function collapsedAfterExpand(tasks: Task[], collapsed: readonly string[], prefix: string): string[] {
+  let out = collapsed.filter((p) => p !== prefix);
+  let cur = prefix;
+  for (;;) {
+    const depth = cur.split('.').filter(Boolean).length;
+    const kids = new Set<string>();
+    let direct = 0;
+    for (const t of tasks) {
+      const segs = (t.wbsCode || '').split('.').filter(Boolean);
+      if (segs.length < depth || segs.slice(0, depth).join('.') !== cur) continue;
+      if (segs.length === depth) direct++;
+      else kids.add(segs.slice(0, depth + 1).join('.'));
+    }
+    if (kids.size === 1 && direct === 0) {
+      const [only] = kids;
+      cur = only;
+      out = out.filter((p) => p !== only);
+      continue;
+    }
+    const have = new Set(out);
+    for (const k of kids) if (!have.has(k)) out.push(k);
+    return out;
+  }
+}
+
 // 全トッププレフィックス（collapsedForLevel(tasks, 1) と同じ＝第1階層まで）。
 export function allTopPrefixes(tasks: Task[]): string[] {
   const set = new Set<string>();
@@ -82,6 +122,14 @@ export function wbsNameOf(code: string, names?: Record<string, string>): string 
 export function wbsLabel(code: string, names?: Record<string, string>): string {
   const name = wbsNameOf(code, names);
   return name ? `${code} ${name}` : code;
+}
+
+// 上位 WBS の名称を「上位 › 中位」で返す（名称の無い階層はコード）。同名の WBS（例: 設計と調達の両方にある「機器」）を
+// 見分けるために使う。最上位の WBS、または上位に名称が1つも無いときは ''。
+export function wbsParentPath(code: string, names?: Record<string, string>): string {
+  const ancestors = wbsPath(code).slice(0, -1);
+  if (!ancestors.some((p) => wbsNameOf(p, names))) return '';
+  return ancestors.map((p) => wbsNameOf(p, names) || p).join(' › ');
 }
 
 // 各コードと祖先（"1.2.3" → "1","1.2","1.2.3"）を重複なく自然順で返す。空コードは除く。

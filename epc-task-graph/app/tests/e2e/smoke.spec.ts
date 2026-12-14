@@ -116,8 +116,23 @@ test("4,000デモ生成→ISOLATEフィルタで可視数が大幅に減る（§
     page.evaluate(() => (window as any).__APP.getState().viewSpec.collapsedWbs.length);
   await level.selectOption("lv3");
   await expect.poll(collapsedCount).toBe(149); // 4,000件÷27件/WBS で末尾の WBS 1件は空
+  // 閉じた選択欄にはいまの表示階層が出る。
+  const current = level.locator('option[value=""]');
+  await expect(current).toHaveText("第3階層まで");
   await level.selectOption("lv2");
   await expect.poll(collapsedCount).toBe(30);
+  await expect(current).toHaveText("第2階層まで");
+
+  // カードを開くと1段下の WBS カードに分かれる（1.1 → 1.1.1〜1.1.5）。個別に開いた後は「表示階層」。
+  await page.evaluate(() => (window as any).__APP.getState().expandAggregate("wbs::1.1"));
+  await expect.poll(collapsedCount).toBe(34);
+  await expect(current).toHaveText("表示階層");
+  await page.evaluate(() => (window as any).__APP.getState().setExpandLevel(2));
+  await expect(current).toHaveText("第2階層まで");
+
+  // 上位 WBS に名称があれば、カードにその名称が出る（同名の WBS を見分ける）。
+  await page.evaluate(() => (window as any).__APP.getState().setWbsNames({ "1": "設計" }));
+  await expect(page.getByTestId("agg-parent").first()).toHaveText("上位：設計");
 
   // ISOLATE + 担当1部署でフィルタ
   const visible = await page.evaluate(() => {

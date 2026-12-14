@@ -2,7 +2,7 @@
 // 表示状態アクション（store.ts から分割）: フィルタ・表示モード・折り畳み・フォーカス・クイックビュー・CP強調。
 // Undo 対象外。折り畳み（viewState）だけは Dexie へ保存する（scheduleSave）。
 // ============================================================================
-import { allTopPrefixes, collapsedForLevel, type GraphFilter } from "../../domain";
+import { allTopPrefixes, collapsedAfterExpand, collapsedForLevel, type GraphFilter } from "../../domain";
 import { scheduleSave } from "../persistenceRuntime";
 import type { AppGet, AppSet, AppState, QuickPresetId } from "../storeTypes";
 import { noSelection, setCollapsedWbs } from "../storeUtils";
@@ -92,7 +92,8 @@ export function displayActions(set: AppSet, get: AppGet): DisplayActions {
     expandAggregate: (aggId) => {
       set((s) => {
         const prefix = aggId.startsWith("wbs::") ? aggId.slice(5) : aggId;
-        setCollapsedWbs(s, s.viewSpec.collapsedWbs.filter((p) => p !== prefix));
+        // 1段だけ開く（配下を一度に全部並べると、大きな WBS では数百枚になるため）。
+        setCollapsedWbs(s, collapsedAfterExpand(s.tasks, s.viewSpec.collapsedWbs, prefix));
         s.selection = noSelection();
         s.selectedIds = [];
       });

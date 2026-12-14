@@ -1,7 +1,7 @@
 // 左パネル（§2.8）: 私は誰・組込みビュー・フィルタ（DIM/ISOLATE）・展開レベル・稼働カレンダー・統計・凡例。
 import { useMemo, useState } from "react";
 import { useApp, selectActiveCalendar, selectReadOnly, type QuickPresetId } from "../store/store";
-import { useAssigneeOptions, useVisibleGraph } from "../store/hooks";
+import { useAssigneeOptions, useCurrentWbsLevel, useVisibleGraph } from "../store/hooks";
 import { HolidayPresets } from "./HolidayPresets";
 import { WbsNamesDialog } from "./workspace/WbsNamesDialog";
 import { MOD_LABEL } from "./keyboard";
@@ -477,7 +477,7 @@ const QUICK_PRESET_CHIPS: {
 export function LeftPanel() {
   const filter = useApp((s) => s.viewSpec.filter);
   const displayMode = useApp((s) => s.viewSpec.displayMode);
-  const expandLevel = useApp((s) => s.expandLevel);
+  const currentLevel = useCurrentWbsLevel();
   const me = useApp((s) => s.me);
   const viewSpec = useApp((s) => s.viewSpec);
   const dataDate = useApp((s) => s.project.dataDate);
@@ -794,7 +794,7 @@ export function LeftPanel() {
             {[1, 2, 3].map((n) => (
               <button
                 key={n}
-                className={"btn" + (expandLevel === n ? " on" : "")}
+                className={"btn" + (currentLevel === n ? " on" : "")}
                 onClick={() => useApp.getState().setExpandLevel(n)}
               >
                 Lv{n}

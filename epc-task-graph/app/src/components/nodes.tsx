@@ -5,7 +5,7 @@
 import { memo } from 'react';
 import { Handle, Position, useStore as useRFStore, type NodeProps } from '@xyflow/react';
 import { DISC_COLOR } from '../adapters/reactflow';
-import { DISC_COLOR_ON, wbsNameOf, type VisibleAggregateNode, type VisibleTaskNode } from '../domain';
+import { DISC_COLOR_ON, wbsNameOf, wbsParentPath, type VisibleAggregateNode, type VisibleTaskNode } from '../domain';
 import { useApp } from '../store/store';
 import { CircuitTrace } from './circuitFx';
 
@@ -135,6 +135,14 @@ function dominantDiscipline(d: VisibleAggregateNode['disc']): 'E' | 'P' | 'C' | 
 export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps) {
   const n = (data as { n: VisibleAggregateNode }).n;
   const wbsName = useApp((s) => wbsNameOf(n.prefix, s.project.wbsNames)); // WBS 名称（無ければ ''）
+  // 上位 WBS の名称（同名の WBS を見分ける。例: 詳細設計の「機器」と調達の「機器」）。
+  const parentPath = useApp((s) => wbsParentPath(n.prefix, s.project.wbsNames));
+  const fullName = [parentPath, wbsName].filter(Boolean).join(' › ');
+  const parentLine = parentPath ? (
+    <div className="agg-parent" data-testid="agg-parent">
+      上位：{parentPath}
+    </div>
+  ) : null;
   // 赤枠は CP 強調トグル ON の時だけ。CP バッジは"含む"というデータなので常時表示。
   const cpEmphasis = useApp((s) => s.cpHighlight) && n.hasCritical;
   const total = n.count || 1;
@@ -160,6 +168,7 @@ export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps
           <span className="agg-count">{n.count}</span>
         </div>
         <div className="agg-body">
+          {parentLine}
           <div className="agg-foot">内部に続く経路</div>
         </div>
         <Handle type="source" position={Position.Right} />
@@ -173,7 +182,7 @@ export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps
     <div
       className={'agg-card' + (n.dim ? ' dim' : '') + (cpEmphasis ? ' has-cp' : '')}
       onDoubleClick={expand}
-      title={`WBS ${n.prefix}${wbsName ? ' ' + wbsName : ''}：${n.count}タスク・主体${dom}・進捗${n.avgProgress}%（ダブルクリック/E で展開）`}
+      title={`WBS ${n.prefix}${fullName ? ' ' + fullName : ''}：${n.count}タスク・主体${dom}・進捗${n.avgProgress}%（ダブルクリック/E で1階層展開）`}
     >
       <Handle type="target" position={Position.Left} />
       <div className="agg-head" style={{ background: domColor }}>
@@ -188,6 +197,7 @@ export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps
         {n.hasCritical ? <span className="agg-cp" title="クリティカルなタスクを含む">CP</span> : null}
       </div>
       <div className="agg-body">
+        {parentLine}
         <div className="agg-bars">
           {seg(n.disc.E, 'E')}
           {seg(n.disc.P, 'P')}
