@@ -2,7 +2,7 @@
 // ビュー関連アクション（store.ts から分割）: 保存ビュー（§2.8/§12.3.8）・多ビュー表示状態（§12.2）・選択対象の表示。
 // 保存ビューは Dexie へ保存（scheduleSave）。表示ビュー/表示列/既定ビューは localStorage に記憶する。
 // ============================================================================
-import { type SavedView, type TableSort, newId, nowISO, wbsPath } from "../../domain";
+import { type SavedView, type TableSort, isWbsPrefix, newId, nowISO, wbsPath } from "../../domain";
 import { scheduleSave } from "../persistenceRuntime";
 import {
   ALL_TABLE_COLUMNS,
@@ -58,6 +58,9 @@ export function viewActions(set: AppSet, get: AppGet): ViewActions {
       set((s) => {
         s.viewSpec.filter = JSON.parse(JSON.stringify(v.filter));
         s.viewSpec.displayMode = v.displayMode;
+        // 保存ビューは全体に対する状態なので、表示範囲は解除する（控えた折り畳みで上書きしないよう破棄）。
+        s.viewSpec.scopeWbs = null;
+        s.scopeReturn = null;
         setCollapsedWbs(s, [...(v.collapsedWbs ?? [])]);
         s.viewSpec.focus = null;
         if (v.tableSort) {
@@ -149,6 +152,12 @@ export function viewActions(set: AppSet, get: AppGet): ViewActions {
       set((s) => {
         const t = s.tasks.find((x) => x.id === taskId);
         if (!t) return;
+        // 表示範囲の外のタスクは見せられないので、範囲を解除して全体へ戻す（折り畳みも入る前へ復元）。
+        if (s.viewSpec.scopeWbs && !isWbsPrefix(s.viewSpec.scopeWbs, t.wbsCode || "")) {
+          s.viewSpec.scopeWbs = null;
+          if (s.scopeReturn) setCollapsedWbs(s, [...s.scopeReturn]);
+          s.scopeReturn = null;
+        }
         const ancestors = new Set(wbsPath(t.wbsCode));
         setCollapsedWbs(s, s.viewSpec.collapsedWbs.filter((p) => !ancestors.has(p)));
         s.selection = { ...noSelection(), taskId };

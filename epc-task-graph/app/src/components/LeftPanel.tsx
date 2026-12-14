@@ -18,6 +18,7 @@ import {
   isFilterActive,
   lookaheadStart,
   todayIso,
+  wbsDepth,
   type GraphFilter,
   type Task,
 } from "../domain";
@@ -478,6 +479,7 @@ export function LeftPanel() {
   const filter = useApp((s) => s.viewSpec.filter);
   const displayMode = useApp((s) => s.viewSpec.displayMode);
   const currentLevel = useCurrentWbsLevel();
+  const scopeDepth = useApp((s) => wbsDepth(s.viewSpec.scopeWbs));
   const me = useApp((s) => s.me);
   const viewSpec = useApp((s) => s.viewSpec);
   const dataDate = useApp((s) => s.project.dataDate);
@@ -791,15 +793,19 @@ export function LeftPanel() {
 
           <h3>WBSの表示階層</h3>
           <div className="row">
-            {[1, 2, 3].map((n) => (
-              <button
-                key={n}
-                className={"btn" + (currentLevel === n ? " on" : "")}
-                onClick={() => useApp.getState().setExpandLevel(n)}
-              >
-                Lv{n}
-              </button>
-            ))}
+            {[1, 2, 3].map((i) => {
+              // 表示範囲中は範囲の1つ下から数える（setExpandLevel も同じ基準でそろえる）。
+              const n = i + scopeDepth;
+              return (
+                <button
+                  key={n}
+                  className={"btn" + (currentLevel === n ? " on" : "")}
+                  onClick={() => useApp.getState().setExpandLevel(n)}
+                >
+                  Lv{n}
+                </button>
+              );
+            })}
           </div>
 
           <CalendarEditor />

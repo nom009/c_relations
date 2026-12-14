@@ -137,6 +137,8 @@ export interface ViewSpec {
   // 文脈として含める。0=含めない（既定・従来挙動）。focus とは独立（focus 優先）。
   boundaryUp?: number;
   boundaryDown?: number;
+  // グラフの表示範囲: この WBS 配下だけを描く（「この工程だけ表示」）。非永続・グラフ専用（表/ガントは無視）。
+  scopeWbs?: string | null;
   // ---- CPM 導出値の受け皿（非永続・§5.1/§9.2）。derive 時に注入される ----
   criticalTasks?: Set<string>; // isCritical=true のタスク（criticalOnly フィルタ・CP強調に使用）
   criticalEdges?: Set<string>; // 駆動依存の dependency.id（CP強調に使用）
@@ -175,6 +177,8 @@ export interface VisibleAggregateNode {
   id: string;
   prefix: string;
   continuation?: boolean;
+  // 表示範囲の外とのつながりを束ねたカード（up=範囲外の先行 / down=範囲外の後続）。prefix は範囲外側のまとまり
+  external?: 'up' | 'down';
   memberIds: string[];
   position: Position;
   count: number;

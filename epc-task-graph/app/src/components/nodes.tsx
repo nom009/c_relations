@@ -171,6 +171,7 @@ export function dominantDiscipline(d: VisibleAggregateNode['disc']): 'E' | 'P' |
 
 export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps) {
   const n = (data as { n: VisibleAggregateNode }).n;
+  const selected = useApp((s) => s.selection.aggId === id); // 選択中のまとめカードにだけ「この工程だけ表示」を出す
   const wbsName = useApp((s) => wbsNameOf(n.prefix, s.project.wbsNames)); // WBS 名称（無ければ ''）
   // 上位 WBS の名称（同名の WBS を見分ける。例: 詳細設計の「機器」と調達の「機器」）。名称の上にパンくずで出す。
   const parentPath = useApp((s) => wbsParentPath(n.prefix, s.project.wbsNames));
@@ -196,6 +197,33 @@ export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps
       <span key={key} style={{ width: (c / total) * 100 + '%', background: DISC_COLOR[key as 'E'] }} />
     ) : null;
 
+  if (n.external) {
+    // 表示範囲の外とのつながり: 範囲内のカードへ入る（先行）／出る（後続）先をその工程ごとにまとめた見え方。
+    const up = n.external === 'up';
+    return (
+      <div
+        className={'agg-card continuation external ' + n.external}
+        data-testid={'agg-ext-' + n.external}
+        title={n.prefix ? 'ダブルクリックでこの工程を表示' : undefined}
+      >
+        <Handle type="target" position={Position.Left} />
+        <div className="agg-head" style={{ background: '#64748b' }}>
+          <span className="agg-prefix">
+            {up ? '← ' : '→ '}
+            {n.prefix || 'WBSなし'}
+          </span>
+          <span className="agg-count">{n.count}</span>
+        </div>
+        <div className="agg-body">
+          {parentLine}
+          {nameLine}
+          <div className="agg-foot">{up ? 'この工程の外の先行' : 'この工程の外の後続'}</div>
+        </div>
+        <Handle type="source" position={Position.Right} />
+      </div>
+    );
+  }
+
   if (n.continuation) {
     return (
       <div className="agg-card continuation" title="フォーカス深さの先で折り畳み内へ続く経路">
@@ -220,7 +248,7 @@ export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps
     <div
       className={'agg-card' + (n.dim ? ' dim' : '') + (cpEmphasis ? ' has-cp' : '')}
       onDoubleClick={expand}
-      title={`WBS ${n.prefix}${fullName ? ' ' + fullName : ''}：${n.count}タスク・主体${dom}・進捗${n.avgProgress}%（ダブルクリック/E で1階層展開）`}
+      title={`WBS ${n.prefix}${fullName ? ' ' + fullName : ''}：${n.count}タスク・主体${dom}・進捗${n.avgProgress}%（ダブルクリック/E で1階層展開・S でこの工程だけ表示）`}
     >
       <Handle type="target" position={Position.Left} />
       <div className="agg-head" style={{ background: domColor }}>
@@ -245,6 +273,21 @@ export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps
           <span className="agg-prog-num">{n.avgProgress}%</span>
         </div>
       </div>
+      {selected ? (
+        <button
+          type="button"
+          className="nodrag nopan agg-scope-btn"
+          data-testid="agg-scope-btn"
+          title="この工程だけをグラフに表示（S）"
+          onClick={(e) => {
+            e.stopPropagation();
+            useApp.getState().enterScope(n.prefix);
+          }}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          この工程だけ表示
+        </button>
+      ) : null}
       <Handle type="source" position={Position.Right} />
     </div>
   );

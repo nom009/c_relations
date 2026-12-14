@@ -3,7 +3,7 @@
 // onlyRenderVisibleElements + LOD + memo ノードで大規模を捌く。
 // domain の deriveVisibleGraph が「何を載せるか」を一元決定する。
 // ============================================================================
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ReactFlow,
   Background,
@@ -26,7 +26,9 @@ import {
   isFilterActive,
   isWbsPrefix,
   naturalWbsCompare,
+  wbsDepth,
   wbsLabel,
+  wbsPath,
   DISC_COLOR,
   DISC_COLOR_ON,
   type Discipline,
@@ -91,18 +93,20 @@ interface GroupHead {
   color: string;
 }
 
-// 表示ノードの第1階層（WBS の先頭セグメント。WBS なしは ''）。
-function topOf(n: VisibleNode): string {
+// 表示ノードの見出し群（WBS の先頭 depth セグメント。既定は第1階層。WBS なしは ''）。
+// 表示範囲の外とのつながり（ext::）は見出しの対象外（''）。
+function topOf(n: VisibleNode, depth = 1): string {
+  if (n.kind === 'aggregate' && n.external) return '';
   const code = n.kind === 'aggregate' ? n.prefix : n.task.wbsCode || '';
-  return code.split('.').filter(Boolean)[0] ?? '';
+  return code.split('.').filter(Boolean).slice(0, depth).join('.');
 }
 
-// 見出しを付ける第1階層: 表示中の最上位 WBS のうち、その最上位のカード自体が表示されているものは除く。
-function headTops(vnodes: VisibleNode[]): Set<string> {
+// 見出しを付ける群: 表示中の最上位 WBS のうち、その最上位のカード自体が表示されているものは除く。
+function headTops(vnodes: VisibleNode[], depth = 1): Set<string> {
   const tops = new Set<string>();
   const cards = new Set<string>();
   for (const n of vnodes) {
-    const t = topOf(n);
+    const t = topOf(n, depth);
     if (!t) continue;
     tops.add(t);
     if (n.kind === 'aggregate' && n.prefix === t) cards.add(t);
@@ -112,11 +116,16 @@ function headTops(vnodes: VisibleNode[]): Set<string> {
 }
 
 // 配置の見出し枠に、ラベルと部門色（群の集約は構成数、タスクは 1 件ずつ数えて最多の部門）を付ける。
-function toGroupHeads(vnodes: VisibleNode[], raw: WbsGroupHeader[], names?: Record<string, string>): GroupHead[] {
+function toGroupHeads(
+  vnodes: VisibleNode[],
+  raw: WbsGroupHeader[],
+  names?: Record<string, string>,
+  depth = 1,
+): GroupHead[] {
   if (raw.length === 0) return [];
   const sums = new Map<string, DisciplineBreakdown>();
   for (const n of vnodes) {
-    const t = topOf(n);
+    const t = topOf(n, depth);
     if (!t) continue;
     let s = sums.get(t);
     if (!s) {
@@ -147,6 +156,7 @@ function foldGroup(key: string): void {
 function gridPackOverview(
   vnodes: VisibleNode[],
   names?: Record<string, string>,
+  depth = 1,
 ): { nodes: VisibleNode[]; heads: GroupHead[] } | null {
   if (vnodes.length < 2 || vnodes.length > 400) return null;
   const aggs = vnodes.filter((n): n is VisibleAggregateNode => n.kind === 'aggregate');
@@ -160,12 +170,13 @@ function gridPackOverview(
       gapY: OVR_GAP_Y,
       groupGapY: OVR_GROUP_GAP_Y,
       headerH: OVR_HEAD_H,
-      headers: headTops(sorted),
+      headers: headTops(sorted, depth),
+      groupDepth: depth,
     },
   );
   return {
     nodes: sorted.map((n) => ({ ...n, position: pos[n.id] })),
-    heads: toGroupHeads(sorted, headers, names),
+    heads: toGroupHeads(sorted, headers, names, depth),
   };
 }
 
@@ -177,6 +188,7 @@ const READABLE_ZOOM = 0.6; // LOD (<0.4) より上で文字が読める倍率
 const FIT_MAX_ZOOM = 1; // 少数ノードでも等倍より拡大しない
 const FIT_PAD = 40;
 const TOP_OVERLAY = 56; // ConnectBar 等の上部オーバーレイ分
+const TOP_OVERLAY_SCOPED = 96; // 表示範囲のパンくず（ScopeBar）が加わるとき
 const RELAYOUT_WIDTH_RATIO = 0.2; // ウィンドウ幅がこの割合を超えて変わったら自動配置の列数を取り直す
 const RELAYOUT_DEBOUNCE_MS = 300;
 const CANVAS_TIPS = '空白をダブルクリックで作成 · ハンドルをドラッグで依存関係をつなぐ · キー操作は「？ 使い方」';
@@ -272,6 +284,7 @@ function withFlash(nodes: Node<RFNodeData>[], ids: Set<string> | null): Node<RFN
 function FocusBar() {
   const focus = useApp((s) => s.viewSpec.focus);
   const name = useApp((s) => (s.viewSpec.focus ? nameOf(s.viewSpec.focus.taskId) : ''));
+  const scoped = useApp((s) => !!s.viewSpec.scopeWbs);
   if (!focus) return null;
   const mode = focus.mode || 'isolate';
   const setRange = (up: number, down: number) => useApp.getState().setFocusRange(up, down);
@@ -289,7 +302,7 @@ function FocusBar() {
     </span>
   );
   return (
-    <div className="focusbar">
+    <div className={'focusbar' + (scoped ? ' below-scope' : '')}>
       <span>
         <b>{name}</b> の関係タスク（{mode === 'highlight' ? 'ハイライト' : '抽出'}）
       </span>
@@ -321,6 +334,53 @@ function FocusBar() {
   );
 }
 
+// 表示範囲（この工程だけ表示）のパンくず: 全体 › 上位の工程 › いまの工程。上位をクリックするとその工程へ移る。
+function ScopeBar() {
+  const scope = useApp((s) => s.viewSpec.scopeWbs ?? '');
+  const names = useApp((s) => s.project.wbsNames);
+  const tasks = useApp((s) => s.tasks);
+  const count = useMemo(
+    () => (scope ? tasks.filter((t) => isWbsPrefix(scope, t.wbsCode || '')).length : 0),
+    [tasks, scope],
+  );
+  if (!scope) return null;
+  const ancestors = wbsPath(scope).slice(0, -1);
+  const clear = () => useApp.getState().clearScope();
+  return (
+    <div className="scopebar" data-testid="scopebar" role="navigation" aria-label="表示範囲">
+      <span className="scope-label">表示範囲:</span>
+      <button className="scope-crumb" data-testid="scope-crumb-root" onClick={clear}>
+        全体
+      </button>
+      {ancestors.map((p) => (
+        <Fragment key={p}>
+          <span className="scope-sep" aria-hidden="true">
+            ›
+          </span>
+          <button
+            className="scope-crumb"
+            data-testid={'scope-crumb-' + p}
+            title={wbsLabel(p, names)}
+            onClick={() => useApp.getState().enterScope(p)}
+          >
+            {wbsLabel(p, names)}
+          </button>
+        </Fragment>
+      ))}
+      <span className="scope-sep" aria-hidden="true">
+        ›
+      </span>
+      <b className="scope-current" title={wbsLabel(scope, names)}>
+        {wbsLabel(scope, names)}
+      </b>
+      <span className="scope-count">（{count.toLocaleString()} タスク）</span>
+      <button className="btn" data-testid="scope-clear" title="表示範囲を解除して全体を表示" onClick={clear}>
+        全体に戻る
+      </button>
+    </div>
+  );
+}
+
 // つなぐモードのツールバー＋状態ヒント（クリックで接続/切断・電撃演出つき）。
 // 配置（自動｜保存）もここに置く＝上部のビュー切替ツールバーを広げない。
 function ConnectBar({
@@ -336,6 +396,7 @@ function ConnectBar({
   const connectSource = useApp((s) => s.connectSource);
   const srcName = useApp((s) => (s.connectSource ? nameOf(s.connectSource) : ''));
   const layoutMode = useApp(selectGraphLayout);
+  const scoped = useApp((s) => !!s.viewSpec.scopeWbs);
   return (
     <div className="connectbar">
       <button
@@ -383,7 +444,7 @@ function ConnectBar({
           className="wbs-jump"
           aria-label="工程へ移動"
           data-testid="wbs-jump"
-          title="第1階層の見出しへ移動"
+          title={scoped ? '見出しへ移動' : '第1階層の見出しへ移動'}
           value=""
           onChange={(e) => onJump(e.target.value)}
         >
@@ -423,8 +484,9 @@ function ConnectBar({
 function ManyNodesBanner({ count, onDismiss }: { count: number; onDismiss: () => void }) {
   // 「一致のみ」＋絞り込み中は折り畳みが効かない（常に全展開）ので、WBS でまとめる案内は出さない。
   const canGroup = useApp((s) => !isFilterActive(s.viewSpec.filter) || s.viewSpec.displayMode === 'DIM');
+  const scoped = useApp((s) => !!s.viewSpec.scopeWbs);
   return (
-    <div className="many-nodes-banner" data-testid="many-nodes-banner" role="status">
+    <div className={'many-nodes-banner' + (scoped ? ' below-scope' : '')} data-testid="many-nodes-banner" role="status">
       <span>
         表示中のカードが <b>{count}</b> 件あります。見やすくするには：
       </span>
@@ -495,6 +557,10 @@ export function CanvasArea() {
   const wbsNames = useApp((s) => s.project.wbsNames);
   // 前後の「抽出」中は依存の流れが主題なので WBS 順にしない（「ハイライト」は全体の位置を保つため WBS 順のまま）。
   const isolateFocus = !!focus && (focus.mode ?? 'isolate') === 'isolate';
+  // 表示範囲（この工程だけ表示）: 見出しはその 1 つ下の階層でまとめ、上部にパンくずの分の余白を取る。
+  const scopeWbs = viewSpec.scopeWbs ?? '';
+  const groupDepth = scopeWbs ? wbsDepth(scopeWbs) + 1 : 1;
+  const topOverlay = scopeWbs ? TOP_OVERLAY_SCOPED : TOP_OVERLAY;
   // 配置の列数をウィンドウ幅の変化で取り直すための世代（下の resize の effect が上げる）。
   const [widthNonce, setWidthNonce] = useState(0);
   const layoutKey = JSON.stringify({
@@ -506,6 +572,7 @@ export function CanvasArea() {
     dm: viewSpec.displayMode,
     fo: focus ? { t: focus.taskId, m: focus.mode ?? 'isolate', u: focus.up, d: focus.down } : null,
     c: viewSpec.collapsedWbs,
+    sc: viewSpec.scopeWbs ?? null,
     n: relayoutNonce,
     w: widthNonce,
   });
@@ -528,7 +595,7 @@ export function CanvasArea() {
   const [moved, setMoved] = useState<{ gen: number; pos: Record<string, Position> } | null>(null);
   const view = useMemo<GraphView>(() => {
     const vnodes = derived.visibleNodes;
-    const packed = gridPackOverview(vnodes, wbsNames);
+    const packed = gridPackOverview(vnodes, wbsNames, groupDepth);
     if (packed) {
       autoCache.current = null;
       return {
@@ -571,13 +638,14 @@ export function CanvasArea() {
       layoutCw.current = cw;
       layoutWin.current = window.innerWidth;
       const targetWidth = cw < 200 ? 1000 : Math.max(600, (cw - 2 * FIT_PAD) / READABLE_ZOOM);
-      const targetHeight = ch < 200 ? 1200 : Math.max(500, (ch - 2 * FIT_PAD - TOP_OVERLAY) / READABLE_ZOOM);
+      const targetHeight = ch < 200 ? 1200 : Math.max(500, (ch - 2 * FIT_PAD - topOverlay) / READABLE_ZOOM);
       // 集約カードがあり、前後の抽出中でなければ WBS 順に並べる（開いた中身が元のカードの位置にまとまる）。
       // カードがない表示（タスクだけ）と抽出中は、従来どおり依存の流れに沿って並べる。
+      // 表示範囲の外とのつながり（ext::）は集約でも、これだけの表示では依存の流れに沿った並びにする。
       let pos: Record<string, Position>;
       let heads: WbsGroupHeader[] = [];
       let grid = false;
-      if (!isolateFocus && vnodes.some((n) => n.kind === 'aggregate')) {
+      if (!isolateFocus && vnodes.some((n) => n.kind === 'aggregate' && !n.external)) {
         const bias = Math.max(4, Math.round(Math.sqrt(vnodes.length * 1.7))); // 俯瞰と同じ横長バイアス
         const g = wbsGridLayoutEx(
           vnodes.map((n) => wbsGridItem(n, wbsNames)),
@@ -587,7 +655,8 @@ export function CanvasArea() {
             gapY: OVR_GAP_Y,
             groupGapY: OVR_GROUP_GAP_Y,
             headerH: OVR_HEAD_H,
-            headers: headTops(vnodes),
+            headers: headTops(vnodes, groupDepth),
+            groupDepth,
           },
         );
         pos = g.pos;
@@ -635,9 +704,9 @@ export function CanvasArea() {
       gen: cache.gen,
       overLimit: false,
       bounds: cache.bounds,
-      headers: toGroupHeads(vnodes, cache.heads, wbsNames),
+      headers: toGroupHeads(vnodes, cache.heads, wbsNames, groupDepth),
     };
-  }, [derived, layoutMode, layoutKey, moved, wbsNames, isolateFocus]);
+  }, [derived, layoutMode, layoutKey, moved, wbsNames, isolateFocus, groupDepth, topOverlay]);
   const displayNodes = view.nodes;
   const autoView = useRef<{
     auto: boolean;
@@ -786,11 +855,12 @@ export function CanvasArea() {
       }
       const W = Math.max(1, b.maxX - b.minX);
       const H = Math.max(1, b.maxY - b.minY);
+      const overlay = useApp.getState().viewSpec.scopeWbs ? TOP_OVERLAY_SCOPED : TOP_OVERLAY;
       const availW = cw - 2 * FIT_PAD;
-      const availH = ch - 2 * FIT_PAD - TOP_OVERLAY;
+      const availH = ch - 2 * FIT_PAD - overlay;
       const zoom = Math.min(FIT_MAX_ZOOM, Math.max(READABLE_ZOOM, Math.min(availW / W, availH / H)));
       const x = FIT_PAD + Math.max(0, (availW - W * zoom) / 2) - b.minX * zoom;
-      const y = FIT_PAD + TOP_OVERLAY + Math.max(0, (availH - H * zoom) / 2) - b.minY * zoom;
+      const y = FIT_PAD + overlay + Math.max(0, (availH - H * zoom) / 2) - b.minY * zoom;
       rf.setViewport({ x, y, zoom }, { duration: ms });
     },
     [rf],
@@ -806,16 +876,18 @@ export function CanvasArea() {
     if (b) fitReadable(500, b);
   }, [reveal, fitReadable]);
 
-  // 第1階層の見出しへ移動する: 見出しとその群のカードが画面に入る範囲へ（読める倍率を下回るなら見出し側を上端に合わせる）。
+  // 見出し（第1階層、表示範囲の中では 1 つ下の階層）へ移動する: 見出しとその群のカードが画面に入る範囲へ（読める倍率を下回るなら見出し側を上端に合わせる）。
   const jumpTo = useCallback(
     (key: string) => {
       const v = autoView.current;
       const h = v.headers.find((x) => x.key === key);
       if (!h) return;
       const names = useApp.getState().project.wbsNames;
+      const scope = useApp.getState().viewSpec.scopeWbs;
+      const depth = scope ? wbsDepth(scope) + 1 : 1;
       const b: AutoBounds = { minX: h.x, minY: h.y, maxX: h.x + h.w, maxY: h.y + h.h };
       for (const n of v.nodes) {
-        if (topOf(n) !== key) continue;
+        if (topOf(n, depth) !== key) continue;
         const s = autoNodeSize(n, names);
         b.minX = Math.min(b.minX, n.position.x);
         b.minY = Math.min(b.minY, n.position.y);
@@ -1080,17 +1152,19 @@ export function CanvasArea() {
       setMoved((prev) => ({ gen, pos: { ...(prev && prev.gen === gen ? prev.pos : {}), ...upd } }));
       return;
     }
-    if (!node.id.startsWith('wbs::')) useApp.getState().setPosition(node.id, node.position);
+    if (!node.id.startsWith('wbs::') && !node.id.startsWith('ext::')) useApp.getState().setPosition(node.id, node.position);
   }, []);
 
   const isValid = useCallback<IsValidConnection>(({ source, target }) => {
     if (!source || !target) return false;
     if (source.startsWith('wbs::') || target.startsWith('wbs::')) return false;
+    if (source.startsWith('ext::') || target.startsWith('ext::')) return false;
     return canConnect(source, target, useApp.getState().dependencies).ok;
   }, []);
   const onConnect = useCallback(({ source, target }: Connection) => {
     if (!source || !target) return;
     if (source.startsWith('wbs::') || target.startsWith('wbs::')) return;
+    if (source.startsWith('ext::') || target.startsWith('ext::')) return;
     useApp.getState().addDependencyChecked(source, target);
   }, []);
   const onConnectStart = useCallback((_e: unknown, p: { nodeId: string | null }) => {
@@ -1105,6 +1179,7 @@ export function CanvasArea() {
     const nodeEl = el && el.closest ? el.closest('.react-flow__node') : null;
     const tgt = nodeEl && nodeEl.getAttribute('data-id');
     if (!tgt || tgt === src) return;
+    if (tgt.startsWith('ext::')) return;
     const s = useApp.getState();
     if (tgt.startsWith('wbs::')) {
       s.expandAggregate(tgt);
@@ -1141,7 +1216,11 @@ export function CanvasArea() {
   }, []);
   const onNodeDoubleClick = useCallback((_e: unknown, node: Node) => {
     if (node.id.startsWith('wbs::')) useApp.getState().expandAggregate(node.id);
-    else useApp.getState().setEditing(node.id);
+    else if (node.id.startsWith('ext::')) {
+      // 表示範囲の外とのつながり: その工程へ表示範囲を移す。
+      const n = (node.data as RFNodeData).n;
+      if (n.kind === 'aggregate' && n.prefix) useApp.getState().enterScope(n.prefix);
+    } else useApp.getState().setEditing(node.id);
   }, []);
   // つなぐモード中のノードクリック＝接続/切断（通常の選択より優先）。
   const onNodeClick = useCallback(
@@ -1263,6 +1342,15 @@ export function CanvasArea() {
         case 'E':
           if (s.selection.aggId) s.expandAggregate(s.selection.aggId);
           break;
+        case 's':
+        case 'S': {
+          const aggId = s.selection.aggId;
+          if (aggId && aggId.startsWith('wbs::')) {
+            e.preventDefault();
+            s.enterScope(aggId.slice(5));
+          }
+          break;
+        }
         case '[':
           s.incFocusDepth(-1);
           break;
@@ -1311,6 +1399,7 @@ export function CanvasArea() {
       onDoubleClick={onPaneDbl}
     >
       {focus ? <FocusBar /> : null}
+      {scopeWbs ? <ScopeBar /> : null}
       {showMany ? <ManyNodesBanner count={manyCount} onDismiss={dismissMany} /> : null}
       <ConnectBar overLimit={view.overLimit} heads={view.headers} onJump={jumpTo} />
       {showEmpty ? (
@@ -1328,6 +1417,15 @@ export function CanvasArea() {
             </p>
           ) : null}
           <div className="graph-empty-actions">
+            {scopeWbs ? (
+              <button
+                className="btn"
+                data-testid="scope-clear-empty"
+                onClick={() => useApp.getState().clearScope()}
+              >
+                全体に戻る
+              </button>
+            ) : null}
             <button
               className="btn"
               data-testid="graph-empty-clear"
@@ -1427,6 +1525,21 @@ export function CanvasArea() {
                   >
                     たたむ
                   </button>
+                  {h.key !== scopeWbs ? (
+                    <button
+                      type="button"
+                      className="wbs-group-scope nodrag nopan"
+                      data-testid="wbs-group-scope"
+                      title="この工程だけをグラフに表示（S）"
+                      aria-label={`「${h.label}」だけをグラフに表示`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        useApp.getState().enterScope(h.key);
+                      }}
+                    >
+                      この工程だけ
+                    </button>
+                  ) : null}
                 </div>
               );
             })}

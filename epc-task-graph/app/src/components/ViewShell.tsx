@@ -12,9 +12,11 @@ import {
   cardCountForLevel,
   DISC_LABEL,
   isFilterActive,
+  isWbsPrefix,
   lookaheadWindow,
   STATUS_LABEL,
   todayIso,
+  wbsDepth,
   wbsLabel,
   type ActiveView,
   type GraphFilter,
@@ -221,7 +223,7 @@ function HelpButton() {
               <kbd>Enter</kbd> 名前を編集 ／ <kbd>F</kbd> 全体を表示 ／ <kbd>1</kbd>〜<kbd>3</kbd> WBSの展開レベル
             </li>
             <li>
-              <kbd>E</kbd> 集約を1階層展開 ／ <kbd>[</kbd> <kbd>]</kbd> ハイライトの世代を増減
+              <kbd>E</kbd> 集約を1階層展開 ／ <kbd>S</kbd> 選んだまとめカードの工程だけを表示 ／ <kbd>[</kbd> <kbd>]</kbd> ハイライトの世代を増減
             </li>
             <li>
               <kbd>Delete</kbd> 削除 ／ <kbd>{MOD_LABEL}</kbd>+<kbd>Z</kbd> 元に戻す
@@ -288,17 +290,23 @@ function Tab({
 const COMPACT_BAR_WIDTH = 1040;
 
 // 表示階層（MS Project のアウトライン レベルと同じ意味）。（ ）内は並ぶカード数の目安で、試さずに選べる。
+// 表示範囲中は範囲の1つ下から数えた3階層（深さ d の範囲なら 第d+1〜d+3 階層）にする。
 // tasks を購読するため ViewShell 本体から分け、編集のたびに各ビューを再描画させない。
-const LEVEL_OPTIONS = [
-  { value: "lv1", label: "第1階層まで", level: 1 },
-  { value: "lv2", label: "第2階層まで", level: 2 },
-  { value: "lv3", label: "第3階層まで", level: 3 },
-  { value: "all", label: "タスクをすべて展開", level: 99 },
-] as const;
+function levelOptionsFor(depth: number) {
+  return [
+    ...[1, 2, 3].map((n) => ({ value: `lv${n + depth}`, label: `第${n + depth}階層まで`, level: n + depth })),
+    { value: "all", label: "タスクをすべて展開", level: 99 },
+  ];
+}
 
 function LevelSelect() {
   const tasks = useApp((s) => s.tasks);
-  const counts = useMemo(() => LEVEL_OPTIONS.map((o) => cardCountForLevel(tasks, o.level)), [tasks]);
+  const scope = useApp((s) => s.viewSpec.scopeWbs ?? "");
+  const options = useMemo(() => levelOptionsFor(wbsDepth(scope)), [scope]);
+  const counts = useMemo(() => {
+    const base = scope ? tasks.filter((t) => isWbsPrefix(scope, t.wbsCode || "")) : tasks;
+    return options.map((o) => cardCountForLevel(base, o.level));
+  }, [tasks, scope, options]);
   const current = useCurrentWbsLevel();
   // 閉じた状態ではいまの表示階層を出す（個別に展開・折り畳みした後は「表示階層」）。
   const currentLabel = current === "all" ? "すべて展開" : current ? `第${current}階層まで` : "表示階層";
@@ -309,14 +317,14 @@ function LevelSelect() {
       title="いまの表示階層。（ ）内は並ぶカードの数（WBS のまとめ＋個別タスク・絞り込み前）"
       value=""
       onChange={(e) => {
-        const o = LEVEL_OPTIONS.find((x) => x.value === e.target.value);
+        const o = options.find((x) => x.value === e.target.value);
         if (o) useApp.getState().setExpandLevel(o.level);
       }}
     >
       <option value="" disabled hidden>
         {currentLabel}
       </option>
-      {LEVEL_OPTIONS.map((o, i) => (
+      {options.map((o, i) => (
         <option key={o.value} value={o.value}>
           {`${o.label}（${counts[i].toLocaleString()}）`}
         </option>

@@ -5,6 +5,7 @@ import {
   makeDep,
   collapsedForLevel,
   type ViewSpec,
+  type VisibleAggregateNode,
 } from '../../src/domain';
 
 function spec(p: Partial<ViewSpec> = {}): ViewSpec {
@@ -194,5 +195,78 @@ describe('deriveVisibleGraph: 担当＋前後ビュー（boundary・§2.9拡張�
     );
     const names = res.visibleNodes.filter((n) => n.kind === 'task').map((n) => n.task.name);
     expect(names).toEqual(['C']);
+  });
+});
+
+describe('deriveVisibleGraph: 表示範囲（scopeWbs・この工程だけ表示）', () => {
+  // 範囲 3.2 の内側: i1(3.2.1) → i2(3.2.2) → 外 q1(4.1.1)、i3(3.2.3.1) → 外 q2(4.1.2)。
+  // 範囲の外の先行: p1(1.1.1)・p2(1.1.2) → i1。範囲外どうしの依存 p1 → q1 は表示に出ない。
+  const p1 = makeTask({ name: 'p1', wbsCode: '1.1.1', position: { x: 0, y: 0 } });
+  const p2 = makeTask({ name: 'p2', wbsCode: '1.1.2', position: { x: 100, y: 40 } });
+  const i1 = makeTask({ name: 'i1', wbsCode: '3.2.1' });
+  const i2 = makeTask({ name: 'i2', wbsCode: '3.2.2' });
+  const i3 = makeTask({ name: 'i3', wbsCode: '3.2.3.1' });
+  const q1 = makeTask({ name: 'q1', wbsCode: '4.1.1' });
+  const q2 = makeTask({ name: 'q2', wbsCode: '4.1.2' });
+  const tasks = [p1, p2, i1, i2, i3, q1, q2];
+  const deps = [
+    makeDep(p1.id, i1.id),
+    makeDep(p2.id, i1.id),
+    makeDep(i1.id, i2.id),
+    makeDep(i2.id, q1.id),
+    makeDep(i3.id, q2.id),
+    makeDep(p1.id, q1.id),
+  ];
+  const aggsOf = (res: ReturnType<typeof deriveVisibleGraph>) =>
+    res.visibleNodes.filter((n): n is VisibleAggregateNode => n.kind === 'aggregate');
+
+  it('範囲の配下のタスクだけを描き、stats.total も範囲内の件数になる', () => {
+    const res = deriveVisibleGraph(tasks, deps, spec({ scopeWbs: '3.2' }));
+    const names = res.visibleNodes.filter((n) => n.kind === 'task').map((n) => n.task.name);
+    expect(names.sort()).toEqual(['i1', 'i2', 'i3']);
+    expect(res.stats.total).toBe(3);
+    expect(res.stats.matched).toBe(3);
+    // 範囲を指定しなければ全件（従来どおり）
+    const all = deriveVisibleGraph(tasks, deps, spec());
+    expect(all.stats.total).toBe(7);
+    expect(aggsOf(all).length).toBe(0);
+  });
+
+  it('範囲外とのつながりは ext::up / ext::down の集約（外側の WBS ごと）で出る', () => {
+    const res = deriveVisibleGraph(tasks, deps, spec({ scopeWbs: '3.2' }));
+    const ext = aggsOf(res).filter((n) => n.external);
+    expect(ext.map((n) => n.id).sort()).toEqual(['ext::down::4.1', 'ext::up::1.1']);
+    const up = ext.find((n) => n.external === 'up')!;
+    expect(up.continuation).toBe(true);
+    expect(up.prefix).toBe('1.1');
+    expect(up.count).toBe(2);
+    expect([...up.memberIds].sort()).toEqual([p1.id, p2.id].sort());
+    expect(up.position).toEqual({ x: 50, y: 20 }); // 外のタスクの座標の平均
+    const down = ext.find((n) => n.external === 'down')!;
+    expect(down.count).toBe(2);
+    // 先行は ext → 範囲内（2 本の依存を 1 本に束ねて count=2）、後続は範囲内 → ext
+    const upEdge = res.visibleEdges.find((e) => e.source === up.id)!;
+    expect(upEdge.target).toBe(i1.id);
+    expect(upEdge.count).toBe(2);
+    expect(upEdge.aggregate && upEdge.continuation).toBe(true);
+    const downEdges = res.visibleEdges.filter((e) => e.target === down.id);
+    expect(downEdges.map((e) => e.source).sort()).toEqual([i2.id, i3.id].sort());
+    // 範囲外どうしの依存（p1 → q1）は出ない
+    expect(res.visibleEdges.some((e) => e.source === up.id && e.target === down.id)).toBe(false);
+  });
+
+  it('範囲の祖先（自身含む）が collapsedWbs にあっても、範囲は 1 枚のカードに潰れない', () => {
+    const res = deriveVisibleGraph(tasks, deps, spec({ scopeWbs: '3.2', collapsedWbs: ['3', '3.2', '3.2.3'] }));
+    const inner = aggsOf(res).filter((n) => !n.external);
+    expect(inner.map((n) => n.id)).toEqual(['wbs::3.2.3']); // 範囲の配下の折り畳みだけが効く
+    const names = res.visibleNodes.filter((n) => n.kind === 'task').map((n) => n.task.name);
+    expect(names.sort()).toEqual(['i1', 'i2']);
+    // 範囲内の代表（折り畳み後の 3.2.3 カード）からも外へのつながりが出る
+    expect(res.visibleEdges.some((e) => e.source === 'wbs::3.2.3' && e.target === 'ext::down::4.1')).toBe(true);
+  });
+
+  it('フォーカス中は ext:: を作らない（cont:: が役目を持つ）', () => {
+    const res = deriveVisibleGraph(tasks, deps, spec({ scopeWbs: '3.2', focus: { taskId: i1.id, up: 1, down: 1 } }));
+    expect(aggsOf(res).some((n) => n.external)).toBe(false);
   });
 });

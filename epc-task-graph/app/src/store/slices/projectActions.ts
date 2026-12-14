@@ -88,8 +88,10 @@ export function projectActions(set: AppSet, get: AppGet): ProjectActions {
           displayMode: doc.tasks.length >= LARGE_PROJECT_TASKS ? "ISOLATE" : "DIM",
           collapsedWbs: doc.viewState.collapsedWbs || [],
           focus: null,
+          scopeWbs: null, // 表示範囲は非永続。別プロジェクト/全量差替えでは必ず全体へ戻す
           me: s.me,
         };
+        s.scopeReturn = null;
         s.expandLevel = doc.viewState.expandLevel || 2;
         s.dirty = emptyDirty();
         s.saveStatus = hasPendingFullSave() ? "dirty" : "saved";

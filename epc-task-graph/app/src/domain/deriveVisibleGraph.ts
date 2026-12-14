@@ -12,6 +12,7 @@ import type {
   ViewSpec,
 } from './types';
 import { classify, collapsedRoot, resolveVisibility } from './visibility';
+import { isWbsPrefix, wbsDepth } from './wbs';
 
 interface Candidate {
   task: Task;
@@ -25,11 +26,23 @@ interface Candidate {
 }
 
 export function deriveVisibleGraph(
-  tasks: Task[],
-  deps: Dependency[],
+  allTasks: Task[],
+  allDeps: Dependency[],
   viewSpec: Partial<ViewSpec> | null | undefined,
 ): DeriveResult {
-  const v = resolveVisibility(tasks, deps, viewSpec);
+  // 表示範囲（scopeWbs）: 配下のタスクと、その内側どうしの依存だけでパイプラインを回す。
+  // 範囲の祖先（自身含む）の折り畳みは無視する（1枚のカードに潰れて範囲の中身が見えなくなるため）。
+  const scope = viewSpec?.scopeWbs || '';
+  let tasks = allTasks;
+  let deps = allDeps;
+  let spec: Partial<ViewSpec> | null | undefined = viewSpec;
+  if (scope) {
+    tasks = allTasks.filter((t) => isWbsPrefix(scope, t.wbsCode || ''));
+    const inScope = new Set(tasks.map((t) => t.id));
+    deps = allDeps.filter((d) => inScope.has(d.predecessorId) && inScope.has(d.successorId));
+    spec = { ...viewSpec, collapsedWbs: (viewSpec?.collapsedWbs ?? []).filter((p) => !isWbsPrefix(p, scope)) };
+  }
+  const v = resolveVisibility(tasks, deps, spec);
   const { taskById, succ, pred, active, matchSet, nb, criticalTasks } = v;
   const focus = v.focus;
   const criticalEdges = viewSpec?.criticalEdges ?? null;
@@ -218,6 +231,78 @@ export function deriveVisibleGraph(
           highlight: false,
           critical: false,
         });
+    }
+  }
+
+  // 表示範囲の外とのつながり: 範囲外の先行/後続を「外側の WBS（範囲と同じ深さ）」ごとに1枚へ束ねる。
+  // フォーカス中は cont:: が同じ役目を持つので作らない。
+  if (scope && !nb) {
+    const fullById = new Map(allTasks.map((t) => [t.id, t] as const));
+    const scopeDepth = Math.max(1, wbsDepth(scope));
+    interface ExtGroup {
+      prefix: string;
+      dir: 'up' | 'down';
+      tasks: Set<string>;
+      reps: Map<string, number>;
+      sx: number;
+      sy: number;
+    }
+    const groups = new Map<string, ExtGroup>();
+    for (const d of allDeps) {
+      const predIn = isWbsPrefix(scope, fullById.get(d.predecessorId)?.wbsCode || '');
+      const succIn = isWbsPrefix(scope, fullById.get(d.successorId)?.wbsCode || '');
+      if (predIn === succIn) continue;
+      const insideId = predIn ? d.predecessorId : d.successorId;
+      const outsideId = predIn ? d.successorId : d.predecessorId;
+      const rep = repById.get(insideId);
+      const outside = fullById.get(outsideId);
+      if (rep === undefined || !outside || !nodeMap.has(rep)) continue;
+      const dir = predIn ? 'down' : 'up';
+      const prefix = (outside.wbsCode || '').split('.').filter(Boolean).slice(0, scopeDepth).join('.');
+      const key = 'ext::' + dir + '::' + prefix;
+      let g = groups.get(key);
+      if (!g) {
+        g = { prefix, dir, tasks: new Set(), reps: new Map(), sx: 0, sy: 0 };
+        groups.set(key, g);
+      }
+      if (!g.tasks.has(outsideId)) {
+        g.tasks.add(outsideId);
+        g.sx += outside.position.x;
+        g.sy += outside.position.y;
+      }
+      g.reps.set(rep, (g.reps.get(rep) ?? 0) + 1);
+    }
+    for (const [key, g] of groups) {
+      const n = g.tasks.size;
+      nodeMap.set(key, {
+        kind: 'aggregate',
+        id: key,
+        prefix: g.prefix,
+        continuation: true,
+        external: g.dir,
+        memberIds: [...g.tasks],
+        position: { x: g.sx / n, y: g.sy / n },
+        count: n,
+        disc: { E: 0, P: 0, C: 0, OTHER: 0 },
+        avgProgress: 0,
+        hasMilestone: false,
+        hasCritical: false,
+        dim: false,
+      });
+      for (const [rep, count] of g.reps) {
+        const source = g.dir === 'up' ? key : rep;
+        const target = g.dir === 'up' ? rep : key;
+        edgeMap.set(source + '->' + target, {
+          id: 'e::' + source + '->' + target,
+          source,
+          target,
+          aggregate: true,
+          continuation: true,
+          count,
+          highlight: false,
+          critical: false,
+        });
+      }
     }
   }
 

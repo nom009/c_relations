@@ -111,6 +111,7 @@ export interface AppState {
   connectSource: string | null; // つなぐモードで選んだ始点タスクID
   lastConnected: { id: string; at: number } | null; // 直前に接続した依存ID（通電エフェクト用・非永続）
   lastExpanded: { prefix: string; at: number } | null; // 直前に展開した WBS（展開後の移動・強調用・非永続）
+  scopeReturn: string[] | null; // 「この工程だけ表示」に入る直前の折り畳み状態（全体へ戻す時に復元・非永続）
   burst: { source: string; target: string } | null; // 直前の接続の両端（回路エフェクト用・一瞬だけ）
   projectList: ProjectMeta[]; // 複数プロジェクト一覧（§6.1）
   storagePersisted: boolean | null; // 永続ストレージの保護状況（null=未確認/非対応）。非永続
@@ -170,6 +171,8 @@ export interface AppState {
   collapseAll: () => void;
   expandAggregate: (aggId: string) => void;
   toggleCollapse: (prefix: string) => void;
+  enterScope: (prefix: string) => void; // 「この工程だけ表示」: グラフをこの WBS 配下に絞り、1段開いて見せる（非永続・グラフ専用）
+  clearScope: () => void; // 表示範囲を解除して全体へ戻す（入る前の折り畳みを復元）
   toggleFocus: (taskId: string) => void;
   clearFocus: () => void;
   incFocusDepth: (delta: number) => void;

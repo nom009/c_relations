@@ -160,4 +160,25 @@ describe('wbsGridLayoutEx: 第1階層の見出し', () => {
       expect(wbsGridLayout(items, opts)).toEqual(base);
     }
   });
+
+  it('groupDepth=2 なら先頭 2 セグメントで群を分け、見出しは「1.1」「1.2」で付く（既定は第1階層）', () => {
+    const keys = ['1.1.1', '1.1.2', '1.2.1', '1.2.2', '1.2.3'];
+    const items = keys.map((k) => item(k));
+    const { pos, headers } = wbsGridLayoutEx(items, { ...HOPTS, headers: new Set(['1.1', '1.2']), groupDepth: 2 });
+    expect(headers.map((h) => [h.key, h.y, h.w])).toEqual([
+      ['1.1', 0, 350],
+      ['1.2', 40 + 50 + 20 + 10, 550],
+    ]);
+    expect(pos['1.1.1']).toEqual({ x: 0, y: 40 });
+    expect(pos['1.2.1']).toEqual({ x: 0, y: 160 });
+    expect(pos['1.2.3']).toEqual({ x: 400, y: 160 });
+
+    // groupDepth 未指定なら従来どおり第1階層（'1'）で 1 群になる
+    const def = wbsGridLayoutEx(items, { ...HOPTS, headers: new Set(['1', '1.1']) });
+    expect(def.headers.map((h) => h.key)).toEqual(['1']);
+
+    // キーが groupDepth より短い項目は、そのキー全体を群として扱う
+    const short = wbsGridLayoutEx([item('1.1'), item('1.2.1')], { ...HOPTS, headers: new Set(['1.1', '1.2']), groupDepth: 2 });
+    expect(short.headers.map((h) => h.key)).toEqual(['1.1', '1.2']);
+  });
 });

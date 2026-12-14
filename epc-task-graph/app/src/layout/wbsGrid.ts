@@ -17,12 +17,13 @@ export interface WbsGridOptions {
   cols: number;
   cellW: number;
   gapY: number; // 行間
-  groupGapY: number; // 第1階層が変わるランの手前に足す余白
-  headerH?: number; // 第1階層の見出しの高さ（0 または未指定なら見出しなし）
-  headers?: ReadonlySet<string>; // 見出しを置く第1階層（WBS の先頭セグメント）
+  groupGapY: number; // 群（既定は第1階層）が変わるランの手前に足す余白
+  headerH?: number; // 群の見出しの高さ（0 または未指定なら見出しなし）
+  headers?: ReadonlySet<string>; // 見出しを置く群（WBS の先頭 groupDepth セグメント）
+  groupDepth?: number; // 群を決めるセグメント数（既定 1＝第1階層。表示範囲中は範囲の1つ下の階層）
 }
 
-// 第1階層の見出しの枠（x, y は左上、w は群で最も右に伸びた行の端）
+// 群の見出しの枠（x, y は左上、w は群で最も右に伸びた行の端）
 export interface WbsGroupHeader {
   key: string;
   x: number;
@@ -40,11 +41,11 @@ interface Entry {
   empty: boolean;
 }
 
-function toEntry(item: WbsGridItem): Entry {
+function toEntry(item: WbsGridItem, depth: number): Entry {
   const segs = item.key.split('.').filter(Boolean);
   if (segs.length === 0) return { item, parent: NO_WBS, top: NO_WBS, empty: true };
   const parent = item.parent !== undefined ? item.parent : segs.slice(0, -1).join('.');
-  return { item, parent, top: segs[0], empty: false };
+  return { item, parent, top: segs.slice(0, depth).join('.'), empty: false };
 }
 
 function compareEntry(a: Entry, b: Entry): number {
@@ -63,7 +64,8 @@ export function wbsGridLayoutEx(
 ): { pos: Record<string, { x: number; y: number }>; headers: WbsGroupHeader[] } {
   const cols = Number.isFinite(opts.cols) ? Math.max(1, Math.floor(opts.cols)) : 1;
   const headerH = opts.headerH !== undefined && Number.isFinite(opts.headerH) ? Math.max(0, opts.headerH) : 0;
-  const sorted = items.map(toEntry).sort(compareEntry);
+  const groupDepth = opts.groupDepth !== undefined && Number.isFinite(opts.groupDepth) ? Math.max(1, Math.floor(opts.groupDepth)) : 1;
+  const sorted = items.map((it) => toEntry(it, groupDepth)).sort(compareEntry);
   const pos: Record<string, { x: number; y: number }> = {};
   const headers: WbsGroupHeader[] = [];
   const seen = new Set<string>();

@@ -66,6 +66,18 @@ describe('currentWbsLevel: いまの折り畳み状態に当たる表示階層',
     expect(currentWbsLevel(tasks, lv2.slice(1))).toBeNull();
     expect(currentWbsLevel(tasks, [...lv2, '9'])).toBeNull();
   });
+  it('candidates を渡すと、その階層だけを判定する（表示範囲中は範囲の1つ下から）', () => {
+    // 範囲 1.2 の配下だけを渡す想定。範囲の深さ d=2 なので候補は [3, 4, 5]
+    const inScope = ['1.2.1', '1.2.1.1', '1.2.2.1.1', '1.2.2.1.2'].map((wbsCode) => makeTask({ wbsCode }));
+    const candidates = [3, 4, 5];
+    expect(currentWbsLevel(inScope, collapsedForLevel(inScope, 3), candidates)).toBe(3);
+    expect(currentWbsLevel(inScope, collapsedForLevel(inScope, 4), candidates)).toBe(4);
+    expect(currentWbsLevel(inScope, [], candidates)).toBe('all');
+    // 候補に含まれない階層（第2階層）の折り畳みは null
+    expect(currentWbsLevel(inScope, collapsedForLevel(inScope, 2), candidates)).toBeNull();
+    // 既定の候補（1〜3）では第4階層は当たらない
+    expect(currentWbsLevel(inScope, collapsedForLevel(inScope, 4))).toBeNull();
+  });
 });
 
 describe('collapsedAfterExpand: 集約カードを1段だけ開く', () => {

@@ -2,7 +2,14 @@
 // 表示状態アクション（store.ts から分割）: フィルタ・表示モード・折り畳み・フォーカス・クイックビュー・CP強調。
 // Undo 対象外。折り畳み（viewState）だけは Dexie へ保存する（scheduleSave）。
 // ============================================================================
-import { allTopPrefixes, collapsedAfterExpand, collapsedForLevel, type GraphFilter } from "../../domain";
+import {
+  allTopPrefixes,
+  collapsedAfterExpand,
+  collapsedForLevel,
+  isWbsPrefix,
+  wbsDepth,
+  type GraphFilter,
+} from "../../domain";
 import { scheduleSave } from "../persistenceRuntime";
 import type { AppGet, AppSet, AppState, QuickPresetId } from "../storeTypes";
 import { noSelection, setCollapsedWbs } from "../storeUtils";
@@ -16,6 +23,8 @@ type DisplayActions = Pick<
   | "toggleArrayFilter"
   | "setExpandLevel"
   | "collapseAll"
+  | "enterScope"
+  | "clearScope"
   | "expandAggregate"
   | "toggleCollapse"
   | "toggleFocus"
@@ -75,19 +84,54 @@ export function displayActions(set: AppSet, get: AppGet): DisplayActions {
       }),
     setExpandLevel: (n) => {
       set((s) => {
-        s.expandLevel = n;
-        setCollapsedWbs(s, collapsedForLevel(s.tasks, n));
-        s.viewState.expandLevel = n;
+        // 表示範囲中は範囲より上の階層に畳まない（範囲が1枚のカードに潰れるため）。9=「すべて」はそのまま。
+        const d = wbsDepth(s.viewSpec.scopeWbs);
+        const level = d > 0 && n <= d ? d + 1 : n;
+        s.expandLevel = level;
+        setCollapsedWbs(s, collapsedForLevel(s.tasks, level));
+        s.viewState.expandLevel = level;
       });
       scheduleSave();
     },
     collapseAll: () => {
+      // 表示範囲中は範囲の1つ下の階層でまとめる（範囲自体は畳まない）。
+      const d = wbsDepth(get().viewSpec.scopeWbs);
+      if (d > 0) {
+        get().setExpandLevel(d + 1);
+        return;
+      }
       set((s) => {
         s.expandLevel = 1;
         setCollapsedWbs(s, allTopPrefixes(s.tasks));
         s.viewState.expandLevel = 1;
       });
       scheduleSave();
+    },
+    // 「この工程だけ表示」: グラフを prefix 配下に絞って1段開く。初回だけ入る前の折り畳みを控える（全体へ戻す時に復元）。
+    enterScope: (prefix) => {
+      if (!prefix || !get().tasks.some((t) => isWbsPrefix(prefix, t.wbsCode || ""))) return;
+      set((s) => {
+        if (!s.viewSpec.scopeWbs) s.scopeReturn = [...s.viewSpec.collapsedWbs];
+        s.viewSpec.scopeWbs = prefix;
+        s.viewSpec.focus = null;
+        s.selection = noSelection();
+        s.selectedIds = [];
+        // 範囲の祖先（自身含む）が畳まれたままだと範囲が1枚に潰れるので外してから、配下を1段だけ開く。
+        const open = s.viewSpec.collapsedWbs.filter((p) => !isWbsPrefix(p, prefix));
+        setCollapsedWbs(s, collapsedAfterExpand(s.tasks, open, prefix));
+      });
+      scheduleSave();
+      get().fit();
+    },
+    clearScope: () => {
+      if (!get().viewSpec.scopeWbs) return;
+      set((s) => {
+        s.viewSpec.scopeWbs = null;
+        if (s.scopeReturn) setCollapsedWbs(s, [...s.scopeReturn]);
+        s.scopeReturn = null;
+      });
+      scheduleSave();
+      get().fit();
     },
     expandAggregate: (aggId) => {
       set((s) => {

@@ -351,6 +351,28 @@
   border-style: dashed;
   opacity: 0.85;
 }
+/* 表示範囲の外とのつながり（ext::）: 点線カードの下段に先行/後続の別を小さく添える */
+.agg-card.external .agg-foot {
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+/* 選択中のまとめカードの「この工程だけ表示」（カード下端に収める） */
+.agg-card .agg-scope-btn {
+  display: block;
+  width: calc(100% - 20px);
+  margin: 0 10px 9px;
+  padding: 3px 8px;
+  font-size: var(--fs-sm);
+  color: var(--accent-text);
+  background: var(--accent-weak);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+.agg-card .agg-scope-btn:hover {
+  background: var(--ctl-hover);
+}
 
 /* 開いた WBS の中身を枠で強調（解除されるまで残す。最初の 3 回だけパルス）。CanvasArea が .just-revealed を付け外しする。
    カード自体の hover/アニメーションと干渉しないよう、React Flow のノード外枠に枠線とパルスを付ける。 */

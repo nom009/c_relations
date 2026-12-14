@@ -147,6 +147,10 @@ export function uiActions(set: AppSet, get: AppGet): UiActions {
         s.showToast("集約カードには依存関係をつなげません。展開してから操作してください", true);
         return;
       }
+      if (id.startsWith("ext::")) {
+        s.showToast("表示範囲の外とのつながりのカードには依存関係をつなげません", true);
+        return;
+      }
       const src = s.connectSource;
       if (!src) {
         // 始点を選ぶ。

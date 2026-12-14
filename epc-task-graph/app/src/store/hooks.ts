@@ -10,7 +10,16 @@ import {
   selectTaskIndex,
   selectVisibleGraph,
 } from './selectors';
-import { currentWbsLevel, todayIso, type CpmResult, type DeriveResult, type TableResult, type Task } from '../domain';
+import {
+  currentWbsLevel,
+  isWbsPrefix,
+  todayIso,
+  wbsDepth,
+  type CpmResult,
+  type DeriveResult,
+  type TableResult,
+  type Task,
+} from '../domain';
 
 export function useCpm(): CpmResult {
   const tasks = useApp((s) => s.tasks);
@@ -20,11 +29,21 @@ export function useCpm(): CpmResult {
   return selectCpm(tasks, deps, dataDate, calendar);
 }
 
-// いまの表示階層（第1〜3階層・すべて展開・個別に変更済み=null）。表示階層の選択欄と左パネルで共有する。
-export function useCurrentWbsLevel(): 1 | 2 | 3 | 'all' | null {
+// いまの表示階層（第N階層・すべて展開・個別に変更済み=null）。表示階層の選択欄と左パネルで共有する。
+// 表示範囲中は、範囲配下だけを対象に、範囲の1つ下から数えた3階層を候補にする。
+export function useCurrentWbsLevel(): number | 'all' | null {
   const tasks = useApp((s) => s.tasks);
   const collapsed = useApp((s) => s.viewSpec.collapsedWbs);
-  return useMemo(() => currentWbsLevel(tasks, collapsed), [tasks, collapsed]);
+  const scope = useApp((s) => s.viewSpec.scopeWbs ?? '');
+  return useMemo(() => {
+    if (!scope) return currentWbsLevel(tasks, collapsed);
+    const d = wbsDepth(scope);
+    return currentWbsLevel(
+      tasks.filter((t) => isWbsPrefix(scope, t.wbsCode || '')),
+      collapsed.filter((p) => isWbsPrefix(scope, p) && p !== scope),
+      [d + 1, d + 2, d + 3],
+    );
+  }, [tasks, collapsed, scope]);
 }
 
 // キャンバスと左パネル統計が同じ表示グラフを共有する（§2.6）。

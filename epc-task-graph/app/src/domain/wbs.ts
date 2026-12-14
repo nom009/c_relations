@@ -42,11 +42,16 @@ export function cardCountForLevel(tasks: Task[], level: number): number {
 }
 
 // いまの折り畳み状態がどの表示階層に当たるか。何も畳んでいなければ 'all'、
-// 第1〜3階層のどれとも一致しない（個別に展開・折り畳みした）ときは null。
-export function currentWbsLevel(tasks: Task[], collapsed: readonly string[]): 1 | 2 | 3 | 'all' | null {
+// candidates（既定は第1〜3階層）のどれとも一致しない（個別に展開・折り畳みした）ときは null。
+// 表示範囲（scope）中は、範囲配下のタスク・範囲より下の折り畳み・範囲の1つ下から始まる candidates を渡す。
+export function currentWbsLevel(
+  tasks: Task[],
+  collapsed: readonly string[],
+  candidates: readonly number[] = [1, 2, 3],
+): number | 'all' | null {
   if (collapsed.length === 0) return 'all';
   const cur = new Set(collapsed);
-  for (const level of [1, 2, 3] as const) {
+  for (const level of candidates) {
     const want = collapsedForLevel(tasks, level);
     if (want.length === cur.size && want.every((p) => cur.has(p))) return level;
   }
@@ -95,6 +100,11 @@ export function allTopPrefixes(tasks: Task[]): string[] {
 export function initialViewStateFor(tasks: Task[]): ViewState {
   if (tasks.length >= LARGE_PROJECT_TASKS) return { collapsedWbs: allTopPrefixes(tasks), expandLevel: 1 };
   return { collapsedWbs: [], expandLevel: 2 };
+}
+
+// WBS コードの階層の深さ（"3.2" → 2、空 → 0）。
+export function wbsDepth(code: string | null | undefined): number {
+  return (code || '').split('.').filter(Boolean).length;
 }
 
 // パンくず用の累積プレフィックス列（"1", "1.2", "1.2.3"）。

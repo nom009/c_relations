@@ -137,6 +137,22 @@ WBSコードのプレフィックスで木を構築。折り畳むと**集約ノ
 カード）になり、グラフ⇄テーブル⇄ガントで完全連動する。俯瞰（既定グラフ）は集約カードを**WBSグリッド整列**
 で一望できる。MiniMap は工種色＋CP色分けで全体マップを兼ねる。
 
+**表示範囲（この工程だけ表示）**：グラフだけを 1 つの WBS サブツリーに絞る機能。大規模案件で「3.2 詳細設計」の中身と
+外とのつながりだけを見て、パンくず（ScopeBar）で戻れる。絞り込み（`filter.wbsPrefixes`）とは別物で、
+ISOLATE＋絞り込み中は折り畳みが無効になる（`effectiveCollapsed`）ため流用しない。
+
+- **状態**：`ViewSpec.scopeWbs`（非永続。保存ビュー・Undo・`ViewState` に載せず、`loadDoc` で `null` に戻す）。
+  入る直前の `collapsedWbs` は store の `scopeReturn` に控え、`clearScope` で復元する（入れ子で入っても最初の控えを保つ）。
+  `enterScope` は選択・フォーカスを解除し、範囲の祖先を折り畳みから外して 1 階層開く。
+- **導出**：`deriveVisibleGraph` が先頭でタスクを `isWbsPrefix(scope, wbsCode)` の配下に絞り、両端が範囲内の依存だけを使って
+  既存パイプラインを走らせる（範囲の祖先・自身は折り畳み扱いにしない。`stats.total` も範囲内の件数）。
+- **外とのつながり**：片端だけ範囲内の依存は、外側タスクを WBS の先頭 `max(1, d)` 区切り（d＝範囲の階層数）でまとめた
+  継続ノード `ext::up::<prefix>`／`ext::down::<prefix>`（`external: 'up' | 'down'`）として描く。フォーカス中は作らない
+  （従来の `cont::` が担当）。ダブルクリックでその工程へ範囲を移す。
+- **見出し・配置**：`groupDepth = d + 1`。見出し（`topOf`/`headTops`）と WBS グリッド（`wbsGrid` の `groupDepth`）が先頭 `d+1` 区切りで
+  グループ化する。外部ノードは見出しの対象外。表示階層（`setExpandLevel`/`collapseAll`）は範囲より上に戻らないよう `d+1` で下限を取る。
+- **ビューとの関係**：テーブル・ガント（`deriveTableRows`）は範囲を無視する。他タスクへの `revealTask` で範囲の外に出るときは、先に範囲を解除する。
+
 ### 3.5 3つのビュー
 
 | ビュー | 役割 | 主な操作 |
