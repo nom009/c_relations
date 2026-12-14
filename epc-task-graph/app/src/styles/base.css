@@ -449,6 +449,32 @@ input {
   background: var(--ctl-bg);
   color: var(--ink);
 }
+/* 開いた中身の強調中の表示（ノードの枠と同じアクセント色の縁） */
+.canvas-status > .canvas-reveal {
+  border-color: var(--accent);
+  color: var(--ink);
+  padding-right: 3px;
+}
+.canvas-reveal-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.canvas-reveal-go {
+  pointer-events: auto;
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.canvas-reveal-go:hover {
+  background: var(--ctl-bg);
+}
 @media (max-width: 900px) {
   .canvas-tips {
     display: none !important;

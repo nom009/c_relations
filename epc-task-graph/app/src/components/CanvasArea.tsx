@@ -25,6 +25,7 @@ import {
   isFilterActive,
   isWbsPrefix,
   naturalWbsCompare,
+  wbsLabel,
   DISC_COLOR,
   type Discipline,
   type Position,
@@ -99,7 +100,6 @@ const FIT_PAD = 40;
 const TOP_OVERLAY = 56; // ConnectBar 等の上部オーバーレイ分
 const CANVAS_TIPS = '空白をダブルクリックで作成 · ハンドルをドラッグで依存関係をつなぐ · キー操作は「？ 使い方」';
 const KEEP_PAD = 24; // 隠れた選択タスクを戻すときの縁からの余白
-const REVEAL_FLASH_MS = 2400; // 展開直後に中身を強調表示する時間
 const REVEAL_MAX_AGE_MS = 3000; // 展開から経過したら移動・強調を行わない（保留が残った場合の取りこぼし防止）
 // [start, start+size] が [min, max] からはみ出していれば、余白 pad を付けて収める移動量（収まらなければ始端を合わせる）。
 function shiftInto(start: number, size: number, min: number, max: number, pad: number): number {
@@ -491,25 +491,19 @@ export function CanvasArea() {
     return () => clearTimeout(t);
   }, [lastConnected]);
 
-  // 展開直後の強調: 開いた WBS の中身のカードを数秒だけ光らせる（CSS の .just-revealed）。
+  // 展開直後の強調: 開いた WBS の中身のカードを枠で強調する（CSS の .just-revealed）。
+  // 解除（× / Esc）・別の展開や折り畳み・階層変更・絞り込み・プロジェクト切替まで残す。
   // 移動（フィット）は配置ごとの経路（自動配置・俯瞰・保存位置）が revealPending を受け取って行う。
   const lastExpanded = useApp((s) => s.lastExpanded);
-  const [flashIds, setFlashIds] = useState<Set<string> | null>(null);
-  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flashNodes = useCallback((ids: string[]) => {
-    if (flashTimer.current) clearTimeout(flashTimer.current);
-    setFlashIds(new Set(ids));
-    flashTimer.current = setTimeout(() => {
-      flashTimer.current = null;
-      setFlashIds(null);
-    }, REVEAL_FLASH_MS);
-  }, []);
-  useEffect(
-    () => () => {
-      if (flashTimer.current) clearTimeout(flashTimer.current);
-    },
-    [],
-  );
+  const [reveal, setReveal] = useState<{ prefix: string; ids: Set<string> } | null>(null);
+  const showReveal = useCallback((prefix: string, ids: string[]) => setReveal({ prefix, ids: new Set(ids) }), []);
+  const clearReveal = useCallback(() => setReveal(null), []);
+  // キーボード（Esc）のハンドラは一度だけ登録するため、強調中かどうかは ref 経由で読む。
+  const revealRef = useRef(false);
+  useEffect(() => {
+    revealRef.current = reveal !== null;
+  }, [reveal]);
+  const revealIds = reveal?.ids ?? null;
   const revealPending = useRef<{ prefix: string; at: number } | null>(null);
   // 初期値を現在の値にして、マウント時・プロジェクト切替時に過去の展開で発火しないようにする。
   const seenExpandAt = useRef(lastExpanded?.at ?? 0);
@@ -517,9 +511,9 @@ export function CanvasArea() {
   const [nodes, setNodes] = useState<Node<RFNodeData>[]>(() => toRFNodes(displayNodes));
   const [edges, setEdges] = useState<Edge[]>(() => toRFEdges(derived.visibleEdges, energized));
   useEffect(() => {
-    setNodes((prev) => keepNodeRuntime(prev, withFlash(toRFNodes(displayNodes), flashIds)));
+    setNodes((prev) => keepNodeRuntime(prev, withFlash(toRFNodes(displayNodes), revealIds)));
     setEdges((prev) => keepSelected(prev, toRFEdges(derived.visibleEdges, energized)));
-  }, [derived, displayNodes, energized, flashIds]);
+  }, [derived, displayNodes, energized, revealIds]);
 
   // フィルタ/前後/表示モードが変わったら、結果へ滑らかに自動フィット（余白に迷子にならない）。
   // タスク編集では発火しない（フィルタ状態のキーだけを監視）。
@@ -530,6 +524,15 @@ export function CanvasArea() {
     dm: viewSpec.displayMode,
     fo: viewSpec.focus?.taskId ?? null,
   });
+  // 折り畳み・絞り込み・プロジェクトが変わったら強調を解除する（マウント時は何もしない）。
+  // 展開で付ける新しい強調は 90ms 後のタイマーで設定されるため、この解除より必ず後になる（競合しない）。
+  const revealResetKey = JSON.stringify({ c: viewSpec.collapsedWbs, f: filterKey, p: projectId });
+  const prevRevealResetKey = useRef(revealResetKey);
+  useEffect(() => {
+    if (prevRevealResetKey.current === revealResetKey) return;
+    prevRevealResetKey.current = revealResetKey;
+    setReveal(null);
+  }, [revealResetKey]);
   // 表示中ノードへフィットする。画面に収めると文字が読めない大きさ（< READABLE_ZOOM）になるときは
   // 読める倍率に留め、はみ出す向きは左端・上端を、収まる向きは中央を合わせる。拡大は FIT_MAX_ZOOM まで。
   // 俯瞰のグリッド整列・上限超は全体が見えることを優先して従来どおり fitView する。
@@ -561,9 +564,19 @@ export function CanvasArea() {
     [rf],
   );
 
+  // 強調中の中身（いま表示されているカード）が画面に入るように移動する。
+  const goReveal = useCallback(() => {
+    if (!reveal) return;
+    const b = boundsOf(
+      autoView.current.nodes.filter((n) => reveal.ids.has(n.id)),
+      useApp.getState().project.wbsNames,
+    );
+    if (b) fitReadable(500, b);
+  }, [reveal, fitReadable]);
+
   // 保留中の展開（開いた WBS）を取り出して消す。中身が表示されていれば、その id と範囲を返す。
   // 古い保留（他ビュー表示中などで取りこぼしたもの）は無視する。
-  const takeReveal = useCallback((): { ids: string[]; bounds: AutoBounds } | null => {
+  const takeReveal = useCallback((): { prefix: string; ids: string[]; bounds: AutoBounds } | null => {
     const r = revealPending.current;
     revealPending.current = null;
     if (!r || Date.now() - r.at > REVEAL_MAX_AGE_MS) return null;
@@ -574,7 +587,7 @@ export function CanvasArea() {
       all.filter((n) => set.has(n.id)),
       useApp.getState().project.wbsNames,
     );
-    return bounds ? { ids, bounds } : null;
+    return bounds ? { prefix: r.prefix, ids, bounds } : null;
   }, []);
 
   // 展開の検知（マウント・プロジェクト切替では発火しない）。自動配置・上限超・俯瞰では、
@@ -589,10 +602,10 @@ export function CanvasArea() {
       const r = takeReveal();
       if (!r || useApp.getState().activeView !== 'graph') return;
       fitReadable(500, r.bounds);
-      flashNodes(r.ids);
+      showReveal(r.prefix, r.ids);
     }, 90);
     return () => clearTimeout(id);
-  }, [lastExpanded, takeReveal, fitReadable, flashNodes]);
+  }, [lastExpanded, takeReveal, fitReadable, showReveal]);
 
   const prevFilterKey = useRef(filterKey);
   useEffect(() => {
@@ -625,12 +638,12 @@ export function CanvasArea() {
       const r = takeReveal();
       if (r) {
         fitReadable(first ? 0 : 500, r.bounds);
-        flashNodes(r.ids);
+        showReveal(r.prefix, r.ids);
       } else if (st.viewSpec.focus) st.runners.centerSelected?.();
       else fitReadable(first ? 0 : 500);
     }, 90);
     return () => clearTimeout(id);
-  }, [layoutGen, autoOn, overLimit, graphActive, fitReadable, takeReveal, flashNodes]);
+  }, [layoutGen, autoOn, overLimit, graphActive, fitReadable, takeReveal, showReveal]);
 
   // 俯瞰（全集約のグリッド整列）は view.gen が変わらないため、展開・階層変更・再配置のたびにここで全体へフィットし直す。
   // 俯瞰でなくなったら null に戻し、後で俯瞰へ入ったときにもフィットする。グラフ非表示中は表示に戻ったときまで保留する。
@@ -648,10 +661,10 @@ export function CanvasArea() {
       fitReadable(500);
       // 俯瞰は全カードが見えているので、中身へ寄らず全体を見せたまま強調だけ行う。
       const r = takeReveal();
-      if (r) flashNodes(r.ids);
+      if (r) showReveal(r.prefix, r.ids);
     }, 90);
     return () => clearTimeout(id);
-  }, [packKey, graphActive, fitReadable, takeReveal, flashNodes]);
+  }, [packKey, graphActive, fitReadable, takeReveal, showReveal]);
 
   // 保存位置の初回表示・プロジェクト切替時のフィット（自動配置・上限超は上のフィットが行う）。
   // ReactFlow の fitView プロップは使わず、読める倍率の規則をここでも適用する。
@@ -974,6 +987,7 @@ export function CanvasArea() {
           break;
         case 'Escape':
           if (s.connectMode) s.toggleConnectMode(); // つなぐモードを最優先で終了
+          else if (revealRef.current) setReveal(null); // 次に、開いた中身の強調を解除
           else s.escape();
           break;
       }
@@ -983,6 +997,9 @@ export function CanvasArea() {
   }, [rf]);
 
   const st = derived.stats;
+  // 強調中の中身のうち、いま表示されているカードの数（表示が変わって 0 になったらチップは出さない）。
+  const revealCount = reveal ? displayNodes.reduce((k, n) => k + (reveal.ids.has(n.id) ? 1 : 0), 0) : 0;
+  const revealText = reveal ? `「${wbsLabel(reveal.prefix, wbsNames)}」の中身 ${revealCount} 件を枠で表示中` : '';
   const showMany = manyCount > MANY_NODES_THRESHOLD && !manyDismissed && !focus && !connectMode;
   // フィルタで 0 件のとき、空の画面に案内を出す（「自分」で絞って 0 件＝担当部署の設定違いが典型）。
   const showEmpty = isFilterActive(viewSpec.filter) && st.visible === 0 && !focus;
@@ -1080,7 +1097,32 @@ export function CanvasArea() {
         <Controls showInteractive={!readOnly} />
       </ReactFlow>
       <div className="canvas-status" data-testid="canvas-status">
-        {tipsHidden || readOnly ? null : (
+        {reveal && revealCount > 0 ? (
+          <span className="canvas-reveal" data-testid="canvas-reveal" role="status">
+            <span className="canvas-reveal-text" title={revealText}>
+              {revealText}
+            </span>
+            <button
+              type="button"
+              className="canvas-reveal-go"
+              data-testid="canvas-reveal-go"
+              title="開いた中身が画面に入るように移動"
+              onClick={goReveal}
+            >
+              中身へ移動
+            </button>
+            <button
+              type="button"
+              className="canvas-tips-close"
+              data-testid="canvas-reveal-clear"
+              aria-label="強調を解除"
+              title="強調を解除（Esc）"
+              onClick={clearReveal}
+            >
+              ×
+            </button>
+          </span>
+        ) : tipsHidden || readOnly ? null : (
           <span className="canvas-tips">
             <span className="canvas-tips-text" title={CANVAS_TIPS}>
               {CANVAS_TIPS}

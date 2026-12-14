@@ -164,7 +164,7 @@ test("4,000デモ生成→ISOLATEフィルタで可視数が大幅に減る（§
     .toBeLessThan(2000);
 });
 
-test("俯瞰のまま展開・階層変更しても全体へフィットし直し、開いた中身を強調する", async ({ page }) => {
+test("俯瞰のまま展開・階層変更しても全体へフィットし直し、開いた中身を解除まで強調する", async ({ page }) => {
   await page.goto("/");
   await openEditor(page);
   await page.waitForFunction(() => !!(window as any).__APP);
@@ -236,8 +236,46 @@ test("俯瞰のまま展開・階層変更しても全体へフィットし直�
   const opened = await settled(lv1.transform);
   expect(opened).toMatchObject({ count: 10, inside: true, overlap: false });
 
-  // 強調は数秒で消える。
-  await expect(page.locator(".react-flow__node.just-revealed")).toHaveCount(0, { timeout: 6000 });
+  // 強調は解除されるまで残り、画面下のチップで何を開いたかを示す。
+  const chip = page.getByTestId("canvas-reveal");
+  await expect(chip).toContainText("「1 設計」の中身 5 件");
+  await page.waitForTimeout(3000);
+  await expect(page.locator(".react-flow__node.just-revealed")).toHaveCount(5);
+
+  // 「中身へ移動」で、強調中の5枚が描画域に収まる。
+  await page.getByTestId("canvas-reveal-go").click();
+  await page.waitForTimeout(800);
+  const revealed = await page.evaluate(() => {
+    const area = document.querySelector(".react-flow")!.getBoundingClientRect();
+    const rects = Array.from(document.querySelectorAll(".react-flow__node.just-revealed")).map((e) => e.getBoundingClientRect());
+    const eps = 1;
+    return {
+      count: rects.length,
+      inside: rects.every(
+        (r) => r.left >= area.left - eps && r.top >= area.top - eps && r.right <= area.right + eps && r.bottom <= area.bottom + eps,
+      ),
+    };
+  });
+  expect(revealed).toEqual({ count: 5, inside: true });
+
+  // Esc で解除される。
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".react-flow__node.just-revealed")).toHaveCount(0);
+  await expect(chip).toHaveCount(0);
+
+  // 別の展開で再び強調され、階層を変えると消える。
+  await page.evaluate(() => (window as any).__APP.getState().expandAggregate("wbs::2"));
+  await expect
+    .poll(
+      () =>
+        page.locator(".react-flow__node.just-revealed").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")).sort()),
+      { intervals: [50, 100], timeout: 3000 },
+    )
+    .toEqual(["wbs::2.1", "wbs::2.2", "wbs::2.3", "wbs::2.4", "wbs::2.5"]);
+  await expect(chip).toBeVisible();
+  await page.evaluate(() => (window as any).__APP.getState().setExpandLevel(1));
+  await expect(page.locator(".react-flow__node.just-revealed")).toHaveCount(0);
+  await expect(chip).toHaveCount(0);
 });
 
 test("クリティカルパスだけ表示で背骨チェーンが抽出される（§9.2 / PR4）", async ({ page }) => {

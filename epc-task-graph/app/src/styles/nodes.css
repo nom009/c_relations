@@ -309,7 +309,7 @@
   opacity: 0.85;
 }
 
-/* 展開直後に開いた中身を数秒だけ強調（CanvasArea が .just-revealed を付け外しする）。
+/* 開いた WBS の中身を枠で強調（解除されるまで残す。最初の 3 回だけパルス）。CanvasArea が .just-revealed を付け外しする。
    カード自体の hover/アニメーションと干渉しないよう、React Flow のノード外枠に枠線とパルスを付ける。 */
 .react-flow__node.just-revealed {
   border-radius: var(--radius-sm);
