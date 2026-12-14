@@ -96,6 +96,7 @@ export function displayActions(set: AppSet, get: AppGet): DisplayActions {
         setCollapsedWbs(s, collapsedAfterExpand(s.tasks, s.viewSpec.collapsedWbs, prefix));
         s.selection = noSelection();
         s.selectedIds = [];
+        s.lastExpanded = { prefix, at: Date.now() }; // 展開後の移動・強調のトリガ
       });
       scheduleSave();
     },

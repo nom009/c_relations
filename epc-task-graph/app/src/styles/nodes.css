@@ -309,6 +309,30 @@
   opacity: 0.85;
 }
 
+/* 展開直後に開いた中身を数秒だけ強調（CanvasArea が .just-revealed を付け外しする）。
+   カード自体の hover/アニメーションと干渉しないよう、React Flow のノード外枠に枠線とパルスを付ける。 */
+.react-flow__node.just-revealed {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  animation: revealPulse 0.8s ease-out 3;
+}
+.react-flow__node-aggregate.just-revealed {
+  border-radius: var(--radius);
+}
+.react-flow__node-milestone.just-revealed {
+  outline-offset: 5px; /* 菱形の頂点が枠に当たらないよう少し離す */
+}
+@keyframes revealPulse {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+  to { box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__node.just-revealed {
+    animation: none;
+  }
+}
+
 .react-flow__handle {
   width: 9px;
   height: 9px;

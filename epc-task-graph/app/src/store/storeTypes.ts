@@ -109,6 +109,7 @@ export interface AppState {
   connectMode: boolean; // 「つなぐモード」: クリックで依存を接続/切断（トラックパッド向けの直感操作）
   connectSource: string | null; // つなぐモードで選んだ始点タスクID
   lastConnected: { id: string; at: number } | null; // 直前に接続した依存ID（通電エフェクト用・非永続）
+  lastExpanded: { prefix: string; at: number } | null; // 直前に展開した WBS（展開後の移動・強調用・非永続）
   burst: { source: string; target: string } | null; // 直前の接続の両端（回路エフェクト用・一瞬だけ）
   projectList: ProjectMeta[]; // 複数プロジェクト一覧（§6.1）
   storagePersisted: boolean | null; // 永続ストレージの保護状況（null=未確認/非対応）。非永続

@@ -164,6 +164,82 @@ test("4,000デモ生成→ISOLATEフィルタで可視数が大幅に減る（§
     .toBeLessThan(2000);
 });
 
+test("俯瞰のまま展開・階層変更しても全体へフィットし直し、開いた中身を強調する", async ({ page }) => {
+  await page.goto("/");
+  await openEditor(page);
+  await page.waitForFunction(() => !!(window as any).__APP);
+  await page.evaluate(() => (window as any).__APP.getState().generateDemo());
+  await expect.poll(async () => (await counts(page)).tasks).toBe(4000);
+
+  // 2行になる名称（1.1）と1行の名称（1.2）を混ぜ、カードの高さが揃わなくても重ならないことも確かめる。
+  await page.evaluate(() =>
+    (window as any).__APP.getState().setWbsNames({
+      "1": "設計",
+      "1.1": "基本設計とプロセス設計の確認項目",
+      "1.2": "配管設計",
+    }),
+  );
+
+  const view = () =>
+    page.evaluate(() => {
+      const area = document.querySelector(".react-flow")!.getBoundingClientRect();
+      const rects = Array.from(document.querySelectorAll(".agg-card")).map((e) => e.getBoundingClientRect());
+      const eps = 1;
+      const inside = rects.every(
+        (r) => r.left >= area.left - eps && r.top >= area.top - eps && r.right <= area.right + eps && r.bottom <= area.bottom + eps,
+      );
+      let overlap = false;
+      for (let i = 0; i < rects.length; i++)
+        for (let j = i + 1; j < rects.length; j++) {
+          const a = rects[i];
+          const b = rects[j];
+          if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) overlap = true;
+        }
+      return {
+        transform: (document.querySelector(".react-flow__viewport") as HTMLElement).style.transform,
+        count: rects.length,
+        inside,
+        overlap,
+      };
+    });
+  // フィットのアニメーション（約0.5秒）が終わり、ビューポートが動かなくなるまで待つ。
+  const settled = async (changedFrom: string) => {
+    let prev = "";
+    await expect
+      .poll(async () => {
+        const t = (await view()).transform;
+        const ok = t !== changedFrom && t === prev;
+        prev = t;
+        return ok;
+      })
+      .toBe(true);
+    return view();
+  };
+
+  // 俯瞰（第2階層・30枚）→ 第1階層（6枚）: 全カードが集約のままでも新しい内容へフィットし直す。
+  await expect.poll(async () => await page.locator(".agg-card").count()).toBeGreaterThan(10);
+  const lv2 = (await view()).transform;
+  await page.evaluate(() => (window as any).__APP.getState().setExpandLevel(1));
+  await expect(page.locator(".agg-card")).toHaveCount(6);
+  const lv1 = await settled(lv2);
+  expect(lv1).toMatchObject({ count: 6, inside: true, overlap: false });
+
+  // 開いた先も集約カードだけ（1 → 1.1〜1.5）。全体へフィットし直し、開いた5枚だけが強調される。
+  await page.evaluate(() => (window as any).__APP.getState().expandAggregate("wbs::1"));
+  await expect
+    .poll(
+      () =>
+        page.locator(".react-flow__node.just-revealed").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")).sort()),
+      { intervals: [50, 100], timeout: 3000 },
+    )
+    .toEqual(["wbs::1.1", "wbs::1.2", "wbs::1.3", "wbs::1.4", "wbs::1.5"]);
+  const opened = await settled(lv1.transform);
+  expect(opened).toMatchObject({ count: 10, inside: true, overlap: false });
+
+  // 強調は数秒で消える。
+  await expect(page.locator(".react-flow__node.just-revealed")).toHaveCount(0, { timeout: 6000 });
+});
+
 test("クリティカルパスだけ表示で背骨チェーンが抽出される（§9.2 / PR4）", async ({ page }) => {
   await page.goto("/");
   await openEditor(page);

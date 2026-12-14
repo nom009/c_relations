@@ -101,6 +101,7 @@ export const useApp = create<AppState>()(
       connectMode: false,
       connectSource: null,
       lastConnected: null,
+      lastExpanded: null,
       burst: null,
       projectList: [],
       storagePersisted: null,

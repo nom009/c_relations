@@ -23,6 +23,7 @@ import {
 import {
   canConnect,
   isFilterActive,
+  isWbsPrefix,
   naturalWbsCompare,
   DISC_COLOR,
   type Discipline,
@@ -32,6 +33,7 @@ import {
 } from '../domain';
 import { toRFNodes, toRFEdges, type RFNodeData } from '../adapters/reactflow';
 import { dagreLayout, layoutSized } from '../layout/dagreCore';
+import { AGG_CARD_W, aggCardHeight } from '../layout/aggCardSize';
 import { useApp, explainReject, nameOf, selectGraphLayout, selectReadOnly } from '../store/store';
 import { useVisibleGraph } from '../store/hooks';
 import { nodeTypes } from './nodes';
@@ -64,18 +66,26 @@ const RF_ARIA_LABELS: Partial<AriaLabelConfig> = {
 // LR依存チェーンだと横長になり fitView が極端に縮小→ノードが判読不能になる。WBS自然順で
 // タイル状に敷き詰め、読める倍率で全群が一望できるようにする。集約は非永続の表示専用ノード
 // なので座標を差し替えても実データ（タスク位置）に影響しない。タスクを含む表示は従来どおり。
+// 列幅は固定、行の高さは名称の行数による各カードの高さ見積り（その行で最大のもの）に合わせて重なりを防ぐ。
 const OVR_CW = 208;
-const OVR_CH = 132;
+const OVR_GAP_Y = 28; // 行間
 const DELETE_KEYS = ['Delete', 'Backspace'];
-function gridPackOverview(vnodes: VisibleNode[]): VisibleNode[] {
+function gridPackOverview(vnodes: VisibleNode[], names?: Record<string, string>): VisibleNode[] {
   if (vnodes.length < 2 || vnodes.length > 400) return vnodes;
   const aggs = vnodes.filter((n): n is VisibleAggregateNode => n.kind === 'aggregate');
   if (aggs.length !== vnodes.length) return vnodes;
   const sorted = aggs.sort((a, b) => naturalWbsCompare(a.prefix, b.prefix));
   const cols = Math.max(1, Math.round(Math.sqrt(sorted.length * 1.7))); // 横長バイアスで一望しやすく
+  const rowTops: number[] = [];
+  let top = 0;
+  for (let i = 0; i < sorted.length; i += cols) {
+    rowTops.push(top);
+    const rowH = Math.max(...sorted.slice(i, i + cols).map((n) => aggCardHeight(n.prefix, names)));
+    top += rowH + OVR_GAP_Y;
+  }
   return sorted.map((n, i) => ({
     ...n,
-    position: { x: (i % cols) * OVR_CW, y: Math.floor(i / cols) * OVR_CH },
+    position: { x: (i % cols) * OVR_CW, y: rowTops[Math.floor(i / cols)] },
   }));
 }
 
@@ -89,15 +99,17 @@ const FIT_PAD = 40;
 const TOP_OVERLAY = 56; // ConnectBar 等の上部オーバーレイ分
 const CANVAS_TIPS = '空白をダブルクリックで作成 · ハンドルをドラッグで依存関係をつなぐ · キー操作は「？ 使い方」';
 const KEEP_PAD = 24; // 隠れた選択タスクを戻すときの縁からの余白
+const REVEAL_FLASH_MS = 2400; // 展開直後に中身を強調表示する時間
+const REVEAL_MAX_AGE_MS = 3000; // 展開から経過したら移動・強調を行わない（保留が残った場合の取りこぼし防止）
 // [start, start+size] が [min, max] からはみ出していれば、余白 pad を付けて収める移動量（収まらなければ始端を合わせる）。
 function shiftInto(start: number, size: number, min: number, max: number, pad: number): number {
   if (start >= min && start + size <= max) return 0;
   if (size > max - min - 2 * pad || start < min) return min + pad - start;
   return max - pad - (start + size);
 }
-function autoNodeSize(n: VisibleNode): { w: number; h: number } {
-  // 集約カードは名称・上位名称が最大2行ずつで高さが変わる（実データで最大およそ140px）。
-  if (n.kind === 'aggregate') return { w: 172, h: 140 };
+function autoNodeSize(n: VisibleNode, names?: Record<string, string>): { w: number; h: number } {
+  // 集約カードは名称・上位名称が最大2行ずつで高さが変わるため、文字幅から見積もる（layout/aggCardSize.ts）。
+  if (n.kind === 'aggregate') return { w: AGG_CARD_W, h: aggCardHeight(n.prefix, names) };
   return n.task.isMilestone ? { w: 160, h: 40 } : { w: 186, h: 72 };
 }
 
@@ -108,17 +120,28 @@ interface AutoBounds {
   maxY: number;
 }
 
-function boundsOf(nodes: VisibleNode[]): AutoBounds | null {
+function boundsOf(nodes: VisibleNode[], names?: Record<string, string>): AutoBounds | null {
   if (nodes.length === 0) return null;
   const b: AutoBounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
   for (const n of nodes) {
-    const s = autoNodeSize(n);
+    const s = autoNodeSize(n, names);
     b.minX = Math.min(b.minX, n.position.x);
     b.minY = Math.min(b.minY, n.position.y);
     b.maxX = Math.max(b.maxX, n.position.x + s.w);
     b.maxY = Math.max(b.maxY, n.position.y + s.h);
   }
   return b;
+}
+
+// 開いた WBS（prefix）の中身として表示されているノード（配下の集約カードと配下のタスク）の id。
+function revealedIds(nodes: VisibleNode[], prefix: string): string[] {
+  const ids: string[] = [];
+  for (const n of nodes) {
+    const under =
+      n.kind === 'aggregate' ? n.prefix !== prefix && isWbsPrefix(prefix, n.prefix) : isWbsPrefix(prefix, n.task.wbsCode);
+    if (under) ids.push(n.id);
+  }
+  return ids;
 }
 
 // 描画に使う表示ノードと、自動配置の状態（auto=自動配置中 / overLimit=自動を要求したが上限超で保存位置 /
@@ -149,6 +172,11 @@ function keepNodeRuntime(prev: Node<RFNodeData>[], next: Node<RFNodeData>[]): No
     if (!p || (!p.measured && !p.selected)) return n;
     return { ...n, ...(p.measured ? { measured: p.measured } : {}), ...(p.selected ? { selected: true } : {}) };
   });
+}
+
+// 展開直後の強調対象に CSS クラスを付ける（それ以外はクラスなし）。
+function withFlash(nodes: Node<RFNodeData>[], ids: Set<string> | null): Node<RFNodeData>[] {
+  return ids ? nodes.map((n) => (ids.has(n.id) ? { ...n, className: 'just-revealed' } : n)) : nodes;
 }
 
 function FocusBar() {
@@ -346,6 +374,8 @@ export function CanvasArea() {
   const layoutMode = useApp(selectGraphLayout);
   const relayoutNonce = useApp((s) => s.relayoutNonce);
   const projectId = useApp((s) => s.project.id);
+  // 集約カードの高さの見積りに使う。名称が変わっても再配置はしない（layoutKey には含めない）。
+  const wbsNames = useApp((s) => s.project.wbsNames);
   const layoutKey = JSON.stringify({
     p: projectId,
     f: viewSpec.filter,
@@ -366,7 +396,7 @@ export function CanvasArea() {
   const [moved, setMoved] = useState<{ gen: number; pos: Record<string, Position> } | null>(null);
   const view = useMemo<GraphView>(() => {
     const vnodes = derived.visibleNodes;
-    const packed = gridPackOverview(vnodes);
+    const packed = gridPackOverview(vnodes, wbsNames);
     if (packed !== vnodes) {
       autoCache.current = null;
       return { nodes: packed, auto: false, packed: true, gen: autoGen.current, overLimit: false, bounds: null };
@@ -391,7 +421,7 @@ export function CanvasArea() {
       const targetWidth = cw < 200 ? 1000 : Math.max(600, (cw - 2 * FIT_PAD) / READABLE_ZOOM);
       const targetHeight = ch < 200 ? 1200 : Math.max(500, (ch - 2 * FIT_PAD - TOP_OVERLAY) / READABLE_ZOOM);
       const pos = layoutSized(
-        vnodes.map((n) => ({ id: n.id, ...autoNodeSize(n) })),
+        vnodes.map((n) => ({ id: n.id, ...autoNodeSize(n, wbsNames) })),
         derived.visibleEdges,
         { targetWidth, targetHeight },
       );
@@ -399,7 +429,7 @@ export function CanvasArea() {
       for (const n of vnodes) {
         const p = pos[n.id];
         if (!p) continue;
-        const s = autoNodeSize(n);
+        const s = autoNodeSize(n, wbsNames);
         bounds.minX = Math.min(bounds.minX, p.x);
         bounds.minY = Math.min(bounds.minY, p.y);
         bounds.maxX = Math.max(bounds.maxX, p.x + s.w);
@@ -416,7 +446,7 @@ export function CanvasArea() {
       return p ? { ...n, position: p } : n;
     });
     return { nodes, auto: true, packed: false, gen: cache.gen, overLimit: false, bounds: cache.bounds };
-  }, [derived, layoutMode, layoutKey, moved]);
+  }, [derived, layoutMode, layoutKey, moved, wbsNames]);
   const displayNodes = view.nodes;
   const autoView = useRef<{
     auto: boolean;
@@ -461,12 +491,35 @@ export function CanvasArea() {
     return () => clearTimeout(t);
   }, [lastConnected]);
 
+  // 展開直後の強調: 開いた WBS の中身のカードを数秒だけ光らせる（CSS の .just-revealed）。
+  // 移動（フィット）は配置ごとの経路（自動配置・俯瞰・保存位置）が revealPending を受け取って行う。
+  const lastExpanded = useApp((s) => s.lastExpanded);
+  const [flashIds, setFlashIds] = useState<Set<string> | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flashNodes = useCallback((ids: string[]) => {
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    setFlashIds(new Set(ids));
+    flashTimer.current = setTimeout(() => {
+      flashTimer.current = null;
+      setFlashIds(null);
+    }, REVEAL_FLASH_MS);
+  }, []);
+  useEffect(
+    () => () => {
+      if (flashTimer.current) clearTimeout(flashTimer.current);
+    },
+    [],
+  );
+  const revealPending = useRef<{ prefix: string; at: number } | null>(null);
+  // 初期値を現在の値にして、マウント時・プロジェクト切替時に過去の展開で発火しないようにする。
+  const seenExpandAt = useRef(lastExpanded?.at ?? 0);
+
   const [nodes, setNodes] = useState<Node<RFNodeData>[]>(() => toRFNodes(displayNodes));
   const [edges, setEdges] = useState<Edge[]>(() => toRFEdges(derived.visibleEdges, energized));
   useEffect(() => {
-    setNodes((prev) => keepNodeRuntime(prev, toRFNodes(displayNodes)));
+    setNodes((prev) => keepNodeRuntime(prev, withFlash(toRFNodes(displayNodes), flashIds)));
     setEdges((prev) => keepSelected(prev, toRFEdges(derived.visibleEdges, energized)));
-  }, [derived, displayNodes, energized]);
+  }, [derived, displayNodes, energized, flashIds]);
 
   // フィルタ/前後/表示モードが変わったら、結果へ滑らかに自動フィット（余白に迷子にならない）。
   // タスク編集では発火しない（フィルタ状態のキーだけを監視）。
@@ -481,12 +534,15 @@ export function CanvasArea() {
   // 読める倍率に留め、はみ出す向きは左端・上端を、収まる向きは中央を合わせる。拡大は FIT_MAX_ZOOM まで。
   // 俯瞰のグリッド整列・上限超は全体が見えることを優先して従来どおり fitView する。
   // 「全体を表示」（F・ツールバー）と整列後は常に fitView（明示的な全体表示）。
+  // target を渡したときは、配置の種類によらずその範囲へ同じ読める倍率の規則でフィットする（展開後の移動用）。
   const fitReadable = useCallback(
-    (duration = 500) => {
+    (duration = 500, target?: AutoBounds) => {
       const v = autoView.current;
       const el = areaRef.current;
       const ms = motionMs(duration);
-      const b = v.auto ? v.bounds : v.packed || v.overLimit ? null : boundsOf(v.nodes);
+      const b =
+        target ??
+        (v.auto ? v.bounds : v.packed || v.overLimit ? null : boundsOf(v.nodes, useApp.getState().project.wbsNames));
       const cw = el?.clientWidth ?? 0;
       const ch = el?.clientHeight ?? 0;
       if (!el || !b || cw < 200 || ch < 200) {
@@ -504,6 +560,39 @@ export function CanvasArea() {
     },
     [rf],
   );
+
+  // 保留中の展開（開いた WBS）を取り出して消す。中身が表示されていれば、その id と範囲を返す。
+  // 古い保留（他ビュー表示中などで取りこぼしたもの）は無視する。
+  const takeReveal = useCallback((): { ids: string[]; bounds: AutoBounds } | null => {
+    const r = revealPending.current;
+    revealPending.current = null;
+    if (!r || Date.now() - r.at > REVEAL_MAX_AGE_MS) return null;
+    const all = autoView.current.nodes;
+    const ids = revealedIds(all, r.prefix);
+    const set = new Set(ids);
+    const bounds = boundsOf(
+      all.filter((n) => set.has(n.id)),
+      useApp.getState().project.wbsNames,
+    );
+    return bounds ? { ids, bounds } : null;
+  }, []);
+
+  // 展開の検知（マウント・プロジェクト切替では発火しない）。自動配置・上限超・俯瞰では、
+  // それぞれのフィット（下）が保留を受け取る。保存位置ではここで開いた中身へ移動して強調する。
+  useEffect(() => {
+    if (!lastExpanded || lastExpanded.at === seenExpandAt.current) return;
+    seenExpandAt.current = lastExpanded.at;
+    revealPending.current = { prefix: lastExpanded.prefix, at: lastExpanded.at };
+    const v = autoView.current;
+    if (v.auto || v.overLimit || v.packed) return;
+    const id = setTimeout(() => {
+      const r = takeReveal();
+      if (!r || useApp.getState().activeView !== 'graph') return;
+      fitReadable(500, r.bounds);
+      flashNodes(r.ids);
+    }, 90);
+    return () => clearTimeout(id);
+  }, [lastExpanded, takeReveal, fitReadable, flashNodes]);
 
   const prevFilterKey = useRef(filterKey);
   useEffect(() => {
@@ -532,11 +621,37 @@ export function CanvasArea() {
     const id = setTimeout(() => {
       fittedGen.current = layoutGen;
       const st = useApp.getState();
-      if (st.viewSpec.focus) st.runners.centerSelected?.();
+      // 展開直後は、開いた中身（集約カード・タスク）へ移動して強調する（フォーカスの中央寄せより優先）。
+      const r = takeReveal();
+      if (r) {
+        fitReadable(first ? 0 : 500, r.bounds);
+        flashNodes(r.ids);
+      } else if (st.viewSpec.focus) st.runners.centerSelected?.();
       else fitReadable(first ? 0 : 500);
     }, 90);
     return () => clearTimeout(id);
-  }, [layoutGen, autoOn, overLimit, graphActive, fitReadable]);
+  }, [layoutGen, autoOn, overLimit, graphActive, fitReadable, takeReveal, flashNodes]);
+
+  // 俯瞰（全集約のグリッド整列）は view.gen が変わらないため、展開・階層変更・再配置のたびにここで全体へフィットし直す。
+  // 俯瞰でなくなったら null に戻し、後で俯瞰へ入ったときにもフィットする。グラフ非表示中は表示に戻ったときまで保留する。
+  // マウント時の値で初期化し、初回表示のフィット（下の initFitted）と二重にならないようにする。
+  const packKey = view.packed ? JSON.stringify({ c: viewSpec.collapsedWbs, n: relayoutNonce }) : null;
+  const fittedPack = useRef<string | null>(packKey);
+  useEffect(() => {
+    if (packKey === null) {
+      fittedPack.current = null;
+      return;
+    }
+    if (!graphActive || fittedPack.current === packKey) return;
+    const id = setTimeout(() => {
+      fittedPack.current = packKey;
+      fitReadable(500);
+      // 俯瞰は全カードが見えているので、中身へ寄らず全体を見せたまま強調だけ行う。
+      const r = takeReveal();
+      if (r) flashNodes(r.ids);
+    }, 90);
+    return () => clearTimeout(id);
+  }, [packKey, graphActive, fitReadable, takeReveal, flashNodes]);
 
   // 保存位置の初回表示・プロジェクト切替時のフィット（自動配置・上限超は上のフィットが行う）。
   // ReactFlow の fitView プロップは使わず、読める倍率の規則をここでも適用する。
