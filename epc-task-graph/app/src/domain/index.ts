@@ -16,6 +16,7 @@ export * from './seed';
 export * from './mspdi';
 export * from './csv';
 export * from './csvMerge';
+export * from './mspdiMerge';
 export * from './schedule';
 export * from './taskSignals';
 export * from './holidays';

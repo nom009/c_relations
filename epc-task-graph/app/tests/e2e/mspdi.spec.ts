@@ -114,3 +114,70 @@ test("MSPDI: MS Project 形式の取込（確認→カレンダー・担当・�
     discipline: "E",
   });
 });
+
+// 再取込: 同じ XML の一部を変えて読み込み、現在のプロジェクトを更新する（日程は MS Project に合わせ、担当は残す）。
+test("MSPDI: 再取込で現在のプロジェクトを更新（所要日数は反映・担当は保持）", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await openEditor(page);
+  await page.waitForFunction(() => !!(window as any).__APP);
+
+  const loadXml = (xml: string) =>
+    page.getByTestId("mspdi-file").setInputFiles({
+      name: "sample.xml",
+      mimeType: "application/xml",
+      buffer: Buffer.from(xml, "utf8"),
+    });
+
+  // 1回目: 新しいプロジェクトとして取り込む（タスクに MS Project の UID が記録される）。
+  await loadXml(MSPDI_SAMPLE);
+  await expect(page.getByTestId("mspdi-import-dialog")).toBeVisible();
+  await page.getByTestId("mspdi-import-apply").click();
+  await expect(page.getByTestId("mspdi-import-dialog")).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__APP.getState().project.name))
+    .toBe("sample");
+
+  // アプリ側で担当を入れておく。
+  const before = await page.evaluate(() => {
+    const app = (window as any).__APP.getState();
+    const t = app.tasks.find((x: any) => x.name === "詳細設計");
+    app.updateTask(t.id, { assignee: "現場担当" });
+    return { projectId: app.project.id, tasks: app.tasks.length, duration: t.durationDays };
+  });
+  expect(before.duration).toBe(2);
+
+  // 2回目: 「詳細設計」の所要日数だけ 2日→3日 にした XML。UID が一致するので更新が既定になる。
+  const edited = MSPDI_SAMPLE.replace("PT16H0M0S", "PT24H0M0S");
+  expect(edited).not.toBe(MSPDI_SAMPLE);
+  await loadXml(edited);
+  await expect(page.getByTestId("mspdi-import-dialog")).toBeVisible();
+  await expect(page.getByTestId("mspdi-mode-update")).toBeChecked();
+  await expect(page.getByTestId("mspdi-merge-added")).toHaveText("0");
+  await expect(page.getByTestId("mspdi-merge-updated")).toHaveText("1");
+  await expect(page.getByTestId("mspdi-merge-missing")).toHaveText("0");
+  await page.getByTestId("mspdi-import-apply").click();
+  await expect(page.getByTestId("mspdi-import-dialog")).toHaveCount(0);
+
+  // 同じプロジェクトのまま、所要日数だけ変わり、担当は残る。
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as any).__APP.getState().tasks.find((x: any) => x.name === "詳細設計")
+            ?.durationDays,
+      ),
+    )
+    .toBe(3);
+  const after = await page.evaluate(() => {
+    const st = (window as any).__APP.getState();
+    const t = st.tasks.find((x: any) => x.name === "詳細設計");
+    return { projectId: st.project.id, tasks: st.tasks.length, assignee: t.assignee };
+  });
+  expect(after).toEqual({
+    projectId: before.projectId,
+    tasks: before.tasks,
+    assignee: "現場担当",
+  });
+});

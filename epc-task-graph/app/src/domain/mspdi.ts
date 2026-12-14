@@ -59,12 +59,35 @@ const datePart = (s: string): string | null => {
 // 名称の無い WBS を書き出す時の要約タスク名。取込ではこの名前を WBS 名称にしない（往復で名前が増えない）。
 const placeholderSummaryName = (code: string): string => `WBS ${code}`;
 
+const MS_UID_RE = /^[1-9]\d{0,8}$/;
+// 書出し時のタスク UID。取込時の UID（msUid）が正の整数で重複しなければそのまま使い（再取込で突き合わせられる）、
+// それ以外のタスクは、使用済みを飛ばして 1 から連番を振る。
+function assignTaskUids(tasks: Task[]): number[] {
+  const used = new Set<number>();
+  const uids = tasks.map((t) => {
+    if (t.msUid === undefined || !MS_UID_RE.test(t.msUid)) return 0;
+    const n = Number(t.msUid);
+    if (used.has(n)) return 0;
+    used.add(n);
+    return n;
+  });
+  let next = 0;
+  return uids.map((u) => {
+    if (u > 0) return u;
+    do {
+      next++;
+    } while (used.has(next));
+    return next;
+  });
+}
+
 // ---- エクスポート: GraphDoc → MSPDI XML。cpm を渡すと Start/Finish を書き出す ----
 // WBS の各階層を要約タスク（Summary=1・名前は WBS 名称）として、配下タスクの直前に
 // アウトライン順で書き出す（MS Project で階層表示され、取込で WBS 名称へ戻る）。
 export function toMspdi(doc: GraphDoc, cpm?: CpmResult | null): string {
+  const taskUids = assignTaskUids(doc.tasks);
   const idToUid = new Map<string, number>();
-  doc.tasks.forEach((t, i) => idToUid.set(t.id, i + 1));
+  doc.tasks.forEach((t, i) => idToUid.set(t.id, taskUids[i]));
 
   const depsBySucc = new Map<string, Dependency[]>();
   for (const d of doc.dependencies) {
@@ -111,15 +134,15 @@ export function toMspdi(doc: GraphDoc, cpm?: CpmResult | null): string {
     return `\n    <Task>\n      <UID>${uid}</UID>\n      <ID>${rowId}</ID>\n      <Name>${escXml(name)}</Name>\n      <WBS>${escXml(code)}</WBS>\n      <OutlineNumber>${escXml(code)}</OutlineNumber>\n      <OutlineLevel>${outlineLevel}</OutlineLevel>\n      <Summary>1</Summary>\n    </Task>`;
   };
 
-  // WBS 木を深さ優先で辿る（各ノード: 直属タスク → 子 WBS を自然順）。タスクの UID は文書順のまま、
-  // 要約タスクの UID はその後ろに振り、ID は出力順の行番号にする。
+  // WBS 木を深さ優先で辿る（各ノード: 直属タスク → 子 WBS を自然順）。タスクの UID は取込時の UID（無ければ
+  // 文書順の連番）、要約タスクの UID はその最大値の後ろに振り、ID は出力順の行番号にする。
   const tree = buildWbsTree(
-    doc.tasks.map((t, i) => ({ t, uid: i + 1 })),
+    doc.tasks.map((t, i) => ({ t, uid: taskUids[i] })),
     (x) => x.t.wbsCode,
   );
   const parts: string[] = [];
   let rowId = 0;
-  let summaryUid = doc.tasks.length;
+  let summaryUid = taskUids.reduce((m, u) => Math.max(m, u), 0);
   const walk = (node: WbsTreeNode<{ t: Task; uid: number }>, depth: number): void => {
     for (const x of node.taskChildren) parts.push(taskXml(x.t, x.uid, ++rowId, depth + 1));
     const children = [...node.wbsChildren].sort((a, b) => naturalWbsCompare(a.prefix, b.prefix));
@@ -767,6 +790,8 @@ export function buildMspdiImport(parsed: MspdiParsed, options: MspdiImportOption
     if (raw.actualFinish) task.actualFinish = raw.actualFinish;
     if (raw.baselineStart) task.baselineStart = raw.baselineStart;
     if (raw.baselineFinish) task.baselineFinish = raw.baselineFinish;
+    // 再取込で突き合わせる MS Project の UID。
+    if (raw.uid.length <= 64) task.msUid = raw.uid;
 
     const anchored = parsed.hasCalendars && sDay != null && fEx != null && raw.status === 'NOT_STARTED';
     const appES = sDay != null ? cal.next(sDay) : 0;

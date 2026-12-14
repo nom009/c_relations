@@ -5,7 +5,15 @@
 import { normalizeTaskPatch } from "../domain/taskEditing";
 import { actualsForStatusChange } from "../domain/schedule";
 import type { CpmResult } from "../domain/cpm";
-import { type Calendar, type Task, LARGE_PROJECT_TASKS, canConnect } from "../domain";
+import {
+  type Calendar,
+  type Task,
+  LARGE_PROJECT_TASKS,
+  WBS_CODE_MAX,
+  WBS_NAME_MAX,
+  WBS_NAMES_MAX,
+  canConnect,
+} from "../domain";
 import type { ProjectRole } from "../storage/apiContract";
 import { selectCpm } from "./selectors";
 import { useApp } from "./store";
@@ -63,6 +71,30 @@ export function patchWithActuals(
 }
 
 export const noSelection = (): Selection => ({ taskId: null, edgeId: null, aggId: null });
+
+// WBS 名称の正規化: 前後空白を除き 200 字まで。空の名称はキーごと除く。サーバー上限（コード長・件数）を超える分は付けない。
+export function normalizeWbsNames(names: Record<string, string>): Record<string, string> {
+  const next: Record<string, string> = {};
+  let count = 0;
+  for (const [code, name] of Object.entries(names)) {
+    const key = code.trim();
+    const value = String(name ?? "").trim().slice(0, WBS_NAME_MAX);
+    if (!key || !value || key === "__proto__" || key.length > WBS_CODE_MAX) continue;
+    if (count >= WBS_NAMES_MAX) break;
+    next[key] = value;
+    count++;
+  }
+  return next;
+}
+
+// WBS 名称の内容が等しいか（キー集合と各値）。
+export function sameWbsNames(a: Record<string, string>, b: Record<string, string>): boolean {
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((k) => Object.prototype.hasOwnProperty.call(b, k) && a[k] === b[k])
+  );
+}
 
 // 折り畳み状態は表示（viewSpec）と永続（viewState）の両方へ同じ値を書く。
 export function setCollapsedWbs(

@@ -39,6 +39,7 @@ export interface Task {
   // ベースライン（計画の凍結値・任意）。'YYYY-MM-DD'。終了日はその日を含む。
   baselineStart?: string | null;
   baselineFinish?: string | null;
+  msUid?: string; // MS Project の UID（MS Project XML から取り込んだタスク。再取込で突き合わせる）
 }
 
 export interface Dependency {

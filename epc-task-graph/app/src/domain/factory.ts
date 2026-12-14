@@ -57,6 +57,7 @@ export function makeTask(p: Partial<Task> = {}, by = '私'): Task {
     ...(p.actualFinish !== undefined ? { actualFinish: p.actualFinish } : {}),
     ...(p.baselineStart !== undefined ? { baselineStart: p.baselineStart } : {}),
     ...(p.baselineFinish !== undefined ? { baselineFinish: p.baselineFinish } : {}),
+    ...(p.msUid !== undefined ? { msUid: p.msUid } : {}),
   };
 }
 

@@ -53,6 +53,8 @@ function repairTask(row: Rec): Rec {
     const v = t[k];
     if (v !== null && !(typeof v === 'string' && isValidIsoDate(v))) t[k] = null;
   }
+  // MS Project の UID は任意列。あるのに不正な値なら外す。
+  if ('msUid' in t && !(typeof t.msUid === 'string' && t.msUid.length > 0 && t.msUid.length <= 64)) delete t.msUid;
   return same(row, t) ? row : t;
 }
 

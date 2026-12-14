@@ -10,9 +10,6 @@ import {
   LARGE_PROJECT_TASKS,
   nowISO,
   seedDemo,
-  WBS_NAME_MAX,
-  WBS_CODE_MAX,
-  WBS_NAMES_MAX,
 } from "../../domain";
 import { runFullLayout } from "../../layout/layout";
 import { getRepository } from "../../storage/DexieRepository";
@@ -33,7 +30,7 @@ import {
 } from "../persistenceRuntime";
 import { useApp } from "../store";
 import type { AppGet, AppSet, AppState } from "../storeTypes";
-import { emptyDirty, noSelection, readOnlyBlocked } from "../storeUtils";
+import { emptyDirty, noSelection, normalizeWbsNames, readOnlyBlocked, sameWbsNames } from "../storeUtils";
 
 type ProjectActions = Pick<
   AppState,
@@ -175,24 +172,8 @@ export function projectActions(set: AppSet, get: AppGet): ProjectActions {
     },
     setWbsNames: (names) => {
       if (readOnlyBlocked()) return;
-      // 前後空白を除き 200 字まで。空の名称はキーごと削除する。サーバー上限（コード長・件数）を超える分は付けない。
-      const next: Record<string, string> = {};
-      let count = 0;
-      for (const [code, name] of Object.entries(names)) {
-        const key = code.trim();
-        const value = String(name ?? "").trim().slice(0, WBS_NAME_MAX);
-        if (!key || !value || key === "__proto__" || key.length > WBS_CODE_MAX) continue;
-        if (count >= WBS_NAMES_MAX) break;
-        next[key] = value;
-        count++;
-      }
-      const cur = get().project.wbsNames ?? {};
-      const curKeys = Object.keys(cur);
-      if (
-        curKeys.length === Object.keys(next).length &&
-        curKeys.every((k) => Object.prototype.hasOwnProperty.call(next, k) && cur[k] === next[k])
-      )
-        return;
+      const next = normalizeWbsNames(names);
+      if (sameWbsNames(get().project.wbsNames ?? {}, next)) return;
       // wbsNames の参照が変わる → temporal の diff が 1 回の Undo として積む
       set((s) => {
         s.project.wbsNames = next;

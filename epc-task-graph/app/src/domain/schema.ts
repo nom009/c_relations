@@ -60,6 +60,7 @@ export const taskSchema = z.object({
   actualFinish: isoDateSchema.nullable().optional(),
   baselineStart: isoDateSchema.nullable().optional(),
   baselineFinish: isoDateSchema.nullable().optional(),
+  msUid: z.string().min(1).max(64).optional(),
 });
 
 export const dependencySchema = z.object({

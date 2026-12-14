@@ -10,6 +10,7 @@ import type {
   DisplayMode,
   GraphDoc,
   GraphFilter,
+  MspdiMergePlan,
   ProjectMeta,
   SavedView,
   TableColumnKey,
@@ -154,6 +155,7 @@ export interface AppState {
   toggleSelectedId: (id: string) => void; // Cmd/Ctrl+クリックのトグル
   bulkUpdateTasks: (ids: string[], patch: Partial<Task>) => void; // 一括更新（1確定=1 Undo）
   applyCsvMerge: (plan: CsvMergePlan) => void; // CSV 更新取込の反映（1回=1 Undo）
+  applyMspdiMerge: (plan: MspdiMergePlan) => void; // MS Project XML 再取込の反映（1回=1 Undo。基準日・カレンダーは元に戻す対象外）
   setBaseline: (ids?: string[]) => void; // 現在の計画をベースラインとして保存（省略時は全タスク・1回=1 Undo）
   clearBaseline: () => void; // 全タスクのベースラインを消去（1回=1 Undo）
   setFilter: (patch: Partial<GraphFilter>) => void;

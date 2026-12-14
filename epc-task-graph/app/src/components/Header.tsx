@@ -9,7 +9,7 @@ import { modKey, modShiftKey } from "./keyboard";
 import { selectCpm } from "../store/selectors";
 import { downloadJson } from "../store/backup";
 import { useSelectedTask } from "../store/hooks";
-import { validateDoc, parseDoc, cloneDocWithNewIds, wbsPath, toMspdi, parseMspdi, emptyDoc, initialViewStateFor, migrateDoc, repairDoc, toCsv, fromCsv, csvTemplate, decodeCsvBytes, planCsvMerge, type CsvImportResult, type CsvMergePlan, type MspdiImportResult, type MspdiParsed } from "../domain";
+import { validateDoc, parseDoc, cloneDocWithNewIds, wbsPath, toMspdi, parseMspdi, emptyDoc, initialViewStateFor, migrateDoc, repairDoc, toCsv, fromCsv, csvTemplate, decodeCsvBytes, planCsvMerge, planMspdiMerge, type CsvImportResult, type CsvMergePlan, type MspdiImportResult, type MspdiMergeCurrent, type MspdiParsed } from "../domain";
 import { MessageListDialog } from "./workspace/MessageListDialog";
 import { CsvMergeDialog } from "./workspace/CsvMergeDialog";
 import { MspdiImportDialog } from "./workspace/MspdiImportDialog";
@@ -269,7 +269,12 @@ export function Header({
   const csvRef = useRef<HTMLInputElement>(null);
   const csvUpdateRef = useRef<HTMLInputElement>(null);
   const [csvDialog, setCsvDialog] = useState<CsvDialogState | null>(null);
-  const [mspdiDialog, setMspdiDialog] = useState<{ fileName: string; parsed: MspdiParsed } | null>(null);
+  const [mspdiDialog, setMspdiDialog] = useState<{
+    fileName: string;
+    parsed: MspdiParsed;
+    // 更新の対象にできる現在のプロジェクト（空・閲覧のみは null）。
+    current: (MspdiMergeCurrent & { name: string }) | null;
+  } | null>(null);
 
   // ---- CSV（Excel）連携: 標準テンプレート列。新規プロジェクト作成と、現在のプロジェクトの更新（ID照合）----
   const doCsvTemplate = () => downloadCsv(csvTemplate(), "タスク取込テンプレート.csv");
@@ -408,7 +413,7 @@ export function Header({
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
-  // MS Project XML を解析して確認ダイアログを開く（取込は「取り込む」で新しいプロジェクトとして実行）。
+  // MS Project XML を解析して確認ダイアログを開く（「新しいプロジェクトとして追加」か「現在のプロジェクトを更新」を選べる）。
   const doImportMspdi = (file: File) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -418,7 +423,19 @@ export function Header({
           useApp.getState().showToast("MSPDIにタスクが見つかりません", true);
           return;
         }
-        setMspdiDialog({ fileName: file.name, parsed });
+        const app = useApp.getState();
+        const current =
+          selectReadOnly(app) || app.tasks.length === 0
+            ? null
+            : {
+                name: app.project.name,
+                tasks: app.tasks,
+                dependencies: app.dependencies,
+                dataDate: app.project.dataDate,
+                calendar: selectActiveCalendar(app),
+                wbsNames: app.project.wbsNames,
+              };
+        setMspdiDialog({ fileName: file.name, parsed, current });
       } catch {
         useApp.getState().showToast("MSPDI解析に失敗しました", true);
       }
@@ -426,6 +443,43 @@ export function Header({
     reader.onerror = () =>
       useApp.getState().showToast("ファイルを読み込めませんでした", true);
     reader.readAsText(file);
+  };
+  // 現在のプロジェクトを MS Project XML の内容で更新する（再取込）。
+  const applyMspdiUpdate = (r: MspdiImportResult, deleteMissing: boolean) => {
+    setMspdiDialog(null);
+    const app = useApp.getState();
+    if (selectReadOnly(app)) {
+      app.showToast("閲覧のみのため更新できません", true);
+      return;
+    }
+    // 確認中に編集・同期が入っていてもよいよう、最新の状態に対して計画し直す。
+    const plan = planMspdiMerge(
+      {
+        tasks: app.tasks,
+        dependencies: app.dependencies,
+        dataDate: app.project.dataDate,
+        calendar: selectActiveCalendar(app),
+        wbsNames: app.project.wbsNames,
+      },
+      r,
+      { deleteMissing },
+    );
+    const v = validateDoc({ ...app.toDoc(), tasks: plan.tasks, dependencies: plan.dependencies });
+    if (!v.ok) {
+      app.showToast("取込検証エラー: " + v.errors.slice(0, 2).join(" / "), true);
+      return;
+    }
+    const pastBefore = useApp.temporal.getState().pastStates;
+    app.applyMspdiMerge(plan);
+    const s = plan.summary;
+    const msg = `MS Project XMLで更新しました（追加 ${s.added}・更新 ${s.updated}・削除 ${s.deleted}／依存関係 追加 ${s.depsAdded}・削除 ${s.depsRemoved}）`;
+    // 全体整列は既存ノードも動かすため、タスクを追加したときだけ行う（整列は別の Undo になるのでトーストの「元に戻す」は出さない）。
+    // 基準日・カレンダーだけの変更は履歴に積まれないため、そのときも「元に戻す」は出さない。
+    if (s.added > 0) {
+      useApp.getState().layoutAll();
+      useApp.getState().showToast(msg);
+    } else if (useApp.temporal.getState().pastStates !== pastBefore) useApp.getState().showUndoToast(msg);
+    else useApp.getState().showToast(msg);
   };
   const applyMspdiImport = async (r: MspdiImportResult, name: string) => {
     const app = () => useApp.getState();
@@ -611,7 +665,9 @@ export function Header({
           fileName={mspdiDialog.fileName}
           parsed={mspdiDialog.parsed}
           by={useApp.getState().me}
+          current={mspdiDialog.current}
           onApply={(r, name) => void applyMspdiImport(r, name)}
+          onUpdate={(r, del) => applyMspdiUpdate(r, del)}
           onClose={() => setMspdiDialog(null)}
         />
       ) : null}

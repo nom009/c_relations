@@ -585,6 +585,15 @@
   margin-left: 6px;
   color: var(--muted);
 }
+.mspdi-mode label {
+  justify-content: flex-start;
+  cursor: pointer;
+}
+.mspdi-mode input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
 .mspdi-disc select {
   flex: none;
   width: 150px;
