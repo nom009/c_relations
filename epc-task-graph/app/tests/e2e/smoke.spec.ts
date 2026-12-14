@@ -423,3 +423,94 @@ test("マイルストーンに名前と予定日が出て、絞り込みで淡�
   await expect(ms.locator(".ms-wrap")).toHaveClass(/\bdim\b/);
   await expect(page.locator(".task-node")).not.toHaveClass(/\bdim\b/);
 });
+
+// 集約カードと実タスクが混在する自動配置では WBS 順に並び、開いた中身が元のカードの位置（兄弟の間）にまとまる。
+test("カードとタスクが混在する自動配置でも、開いた中身が WBS 順で元の位置にまとまる", async ({ page }) => {
+  await page.goto("/");
+  await openEditor(page);
+  await page.waitForFunction(() => !!(window as any).__APP);
+  await page.evaluate(() => (window as any).__APP.getState().generateDemo());
+  await expect.poll(async () => (await counts(page)).tasks).toBe(4000);
+  await expect.poll(async () => await page.locator(".agg-card").count()).toBeGreaterThan(10);
+  await page.evaluate(() => {
+    const s = (window as any).__APP.getState();
+    s.setGraphLayout("auto");
+    s.setExpandLevel(1);
+  });
+  await expect(page.locator(".agg-card")).toHaveCount(6);
+
+  const revealedIds = () =>
+    page.locator(".react-flow__node.just-revealed").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")).sort());
+  const expand = async (prefix: string, expected: string[]) => {
+    await page.evaluate((id) => (window as any).__APP.getState().expandAggregate(id), "wbs::" + prefix);
+    await expect.poll(revealedIds, { timeout: 5000 }).toEqual(expected);
+  };
+
+  // 2 → 2.1〜2.5 → 2.3.1〜2.3.5（ここまでは集約カードだけの俯瞰）→ 2.3.2 の実タスク（カードとタスクが混在）。
+  await expand("2", ["wbs::2.1", "wbs::2.2", "wbs::2.3", "wbs::2.4", "wbs::2.5"]);
+  await expand("2.3", ["wbs::2.3.1", "wbs::2.3.2", "wbs::2.3.3", "wbs::2.3.4", "wbs::2.3.5"]);
+  const leafIds: string[] = await page.evaluate(() =>
+    (window as any).__APP
+      .getState()
+      .tasks.filter((t: any) => t.wbsCode === "2.3.2")
+      .map((t: any) => t.id)
+      .sort(),
+  );
+  expect(leafIds.length).toBeGreaterThan(5);
+  await expand("2.3.2", leafIds);
+
+  // 「中身へ移動」で、開いた中身が描画域に収まる。
+  await page.getByTestId("canvas-reveal-go").click();
+  await page.waitForTimeout(800);
+  const revealed = await page.evaluate(() => {
+    const area = document.querySelector(".react-flow")!.getBoundingClientRect();
+    const rects = Array.from(document.querySelectorAll(".react-flow__node.just-revealed")).map((e) => e.getBoundingClientRect());
+    const eps = 1;
+    return {
+      count: rects.length,
+      inside: rects.every(
+        (r) => r.left >= area.left - eps && r.top >= area.top - eps && r.right <= area.right + eps && r.bottom <= area.bottom + eps,
+      ),
+    };
+  });
+  expect(revealed).toEqual({ count: leafIds.length, inside: true });
+
+  // 全体を表示して順序を確かめる。WBS 順で手前（1・2.1・2.2・2.3.1）はすべて中身より上、
+  // 後ろ（2.3.3〜・2.4・2.5・3〜6）はすべて中身より下にあり、中身は他のカードと行を共有しない。
+  const before = ["wbs::1", "wbs::2.1", "wbs::2.2", "wbs::2.3.1"];
+  const after = ["wbs::2.3.3", "wbs::2.3.4", "wbs::2.3.5", "wbs::2.4", "wbs::2.5", "wbs::3", "wbs::4", "wbs::5", "wbs::6"];
+  await page.evaluate(() => (window as any).__APP.getState().runners.fitView?.());
+  type Geo = { missing: number; beforeBottom: number; bandTop: number; bandBottom: number; afterTop: number };
+  const geos: Geo[] = [];
+  await expect
+    .poll(
+      async () => {
+        const g = await page.evaluate(
+          ({ before, band, after }: { before: string[]; band: string[]; after: string[] }) => {
+            const rectsOf = (ids: string[]) =>
+              ids
+                .map((id) => document.querySelector(`.react-flow__node[data-id="${id}"]`)?.getBoundingClientRect())
+                .filter((r): r is DOMRect => !!r);
+            const b = rectsOf(before);
+            const m = rectsOf(band);
+            const a = rectsOf(after);
+            return {
+              missing: before.length + band.length + after.length - b.length - m.length - a.length,
+              beforeBottom: Math.max(...b.map((r) => r.bottom)),
+              bandTop: Math.min(...m.map((r) => r.top)),
+              bandBottom: Math.max(...m.map((r) => r.bottom)),
+              afterTop: Math.min(...a.map((r) => r.top)),
+            };
+          },
+          { before, band: leafIds, after },
+        );
+        if (g.missing === 0) geos.push(g);
+        return g.missing;
+      },
+      { timeout: 8000 },
+    )
+    .toBe(0);
+  const geo = geos[geos.length - 1];
+  expect(geo.beforeBottom).toBeLessThanOrEqual(geo.bandTop + 1);
+  expect(geo.afterTop).toBeGreaterThanOrEqual(geo.bandBottom - 1);
+});

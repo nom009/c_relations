@@ -35,6 +35,7 @@ import {
 import { toRFNodes, toRFEdges, type RFNodeData } from '../adapters/reactflow';
 import { dagreLayout, layoutSized } from '../layout/dagreCore';
 import { AGG_CARD_W, aggCardHeight } from '../layout/aggCardSize';
+import { wbsGridLayout, type WbsGridItem } from '../layout/wbsGrid';
 import { useApp, explainReject, nameOf, selectGraphLayout, selectReadOnly } from '../store/store';
 import { useVisibleGraph } from '../store/hooks';
 import { nodeTypes } from './nodes';
@@ -64,30 +65,31 @@ const RF_ARIA_LABELS: Partial<AriaLabelConfig> = {
 };
 
 // 俯瞰グリッド整列（§2.10/デザイン刷新）: 表示がすべて集約ノード（＝WBS群の俯瞰）のとき、
-// LR依存チェーンだと横長になり fitView が極端に縮小→ノードが判読不能になる。WBS自然順で
-// タイル状に敷き詰め、読める倍率で全群が一望できるようにする。集約は非永続の表示専用ノード
-// なので座標を差し替えても実データ（タスク位置）に影響しない。タスクを含む表示は従来どおり。
+// LR依存チェーンだと横長になり fitView が極端に縮小→ノードが判読不能になる。WBS自然順に、
+// 同じ親 WBS の直下を 1 つの「ラン」として新しい行から左詰めに敷き詰める（列数で折り返し、
+// 第1階層が変わる所は行間を広げる）。読める倍率で全群が一望でき、開いた中身は元のカードの位置にまとまる。
+// 集約は非永続の表示専用ノードなので座標を差し替えても実データ（タスク位置）に影響しない。
+// タスクを含む表示は、自動配置（下の view）でカードがあるときに同じ WBS 順の配置を使う。
 // 列幅は固定、行の高さは名称の行数による各カードの高さ見積り（その行で最大のもの）に合わせて重なりを防ぐ。
 const OVR_CW = 208;
 const OVR_GAP_Y = 28; // 行間
+const OVR_GROUP_GAP_Y = 24; // 第1階層が変わるときに行間へ足す余白
 const DELETE_KEYS = ['Delete', 'Backspace'];
 function gridPackOverview(vnodes: VisibleNode[], names?: Record<string, string>): VisibleNode[] {
   if (vnodes.length < 2 || vnodes.length > 400) return vnodes;
   const aggs = vnodes.filter((n): n is VisibleAggregateNode => n.kind === 'aggregate');
   if (aggs.length !== vnodes.length) return vnodes;
   const sorted = aggs.sort((a, b) => naturalWbsCompare(a.prefix, b.prefix));
-  const cols = Math.max(1, Math.round(Math.sqrt(sorted.length * 1.7))); // 横長バイアスで一望しやすく
-  const rowTops: number[] = [];
-  let top = 0;
-  for (let i = 0; i < sorted.length; i += cols) {
-    rowTops.push(top);
-    const rowH = Math.max(...sorted.slice(i, i + cols).map((n) => aggCardHeight(n.prefix, names)));
-    top += rowH + OVR_GAP_Y;
-  }
-  return sorted.map((n, i) => ({
-    ...n,
-    position: { x: (i % cols) * OVR_CW, y: rowTops[Math.floor(i / cols)] },
-  }));
+  const pos = wbsGridLayout(
+    sorted.map((n) => ({ id: n.id, key: n.prefix, w: AGG_CARD_W, h: aggCardHeight(n.prefix, names) })),
+    {
+      cols: Math.max(1, Math.round(Math.sqrt(sorted.length * 1.7))), // 横長バイアスで一望しやすく
+      cellW: OVR_CW,
+      gapY: OVR_GAP_Y,
+      groupGapY: OVR_GROUP_GAP_Y,
+    },
+  );
+  return sorted.map((n) => ({ ...n, position: pos[n.id] }));
 }
 
 // 表示専用の自動配置（配置=自動）: 表示中のノードだけを実寸で左→右に並べ直す。保存位置は変えない。
@@ -111,6 +113,13 @@ function autoNodeSize(n: VisibleNode, names?: Record<string, string>): { w: numb
   // 集約カードは名称・上位名称が最大2行ずつで高さが変わるため、文字幅から見積もる（layout/aggCardSize.ts）。
   if (n.kind === 'aggregate') return { w: AGG_CARD_W, h: aggCardHeight(n.prefix, names) };
   return n.task.isMilestone ? { w: 160, h: 80 } : { w: 186, h: 72 };
+}
+// WBS 順配置の項目。タスクは自身の wbsCode 直下に属する（開いた WBS の直下タスクを下位カードと同じランにする）。
+function wbsGridItem(n: VisibleNode, names?: Record<string, string>): WbsGridItem {
+  const size = autoNodeSize(n, names);
+  if (n.kind === 'aggregate') return { id: n.id, key: n.prefix, ...size };
+  const code = n.task.wbsCode || '';
+  return { id: n.id, key: code, parent: code, name: n.task.name, ...size };
 }
 
 interface AutoBounds {
@@ -368,7 +377,9 @@ export function CanvasArea() {
   lastDerived.current = derived;
 
   // 俯瞰（全集約）ならグリッド整列した表示用ノードを使う（座標差し替えは集約のみ・非永続）。
-  // それ以外で配置=自動のときは、表示中のノードだけを dagre で並べ直した表示専用座標を使う（保存位置は不変）。
+  // それ以外で配置=自動のときは、表示中のノードだけを表示専用座標に並べ直す（保存位置は不変）。
+  // WBS カード（集約）があり、フォーカス中でなければ WBS 順（開いた中身が元のカードの位置にまとまる）、
+  // タスクだけの表示とフォーカス中は dagre による依存の流れに沿った並び。
   // 自動配置はキー（絞り込み/前後/表示モード/フォーカス/折り畳み/やり直し）が変わった時だけ再計算し、
   // 編集や選択では動かさない。ドラッグはこの座標を更新するだけで保存しない。
   const layoutMode = useApp(selectGraphLayout);
@@ -376,6 +387,8 @@ export function CanvasArea() {
   const projectId = useApp((s) => s.project.id);
   // 集約カードの高さの見積りに使う。名称が変わっても再配置はしない（layoutKey には含めない）。
   const wbsNames = useApp((s) => s.project.wbsNames);
+  // 前後の「抽出」中は依存の流れが主題なので WBS 順にしない（「ハイライト」は全体の位置を保つため WBS 順のまま）。
+  const isolateFocus = !!focus && (focus.mode ?? 'isolate') === 'isolate';
   const layoutKey = JSON.stringify({
     p: projectId,
     f: viewSpec.filter,
@@ -420,11 +433,27 @@ export function CanvasArea() {
       const ch = areaRef.current?.clientHeight ?? 0;
       const targetWidth = cw < 200 ? 1000 : Math.max(600, (cw - 2 * FIT_PAD) / READABLE_ZOOM);
       const targetHeight = ch < 200 ? 1200 : Math.max(500, (ch - 2 * FIT_PAD - TOP_OVERLAY) / READABLE_ZOOM);
-      const pos = layoutSized(
-        vnodes.map((n) => ({ id: n.id, ...autoNodeSize(n, wbsNames) })),
-        derived.visibleEdges,
-        { targetWidth, targetHeight },
-      );
+      // 集約カードがあり、前後の抽出中でなければ WBS 順に並べる（開いた中身が元のカードの位置にまとまる）。
+      // カードがない表示（タスクだけ）と抽出中は、従来どおり依存の流れに沿って並べる。
+      let pos: Record<string, Position>;
+      if (!isolateFocus && vnodes.some((n) => n.kind === 'aggregate')) {
+        const bias = Math.max(4, Math.round(Math.sqrt(vnodes.length * 1.7))); // 俯瞰と同じ横長バイアス
+        pos = wbsGridLayout(
+          vnodes.map((n) => wbsGridItem(n, wbsNames)),
+          {
+            cols: Math.max(1, Math.min(Math.floor(targetWidth / OVR_CW), bias)),
+            cellW: OVR_CW,
+            gapY: OVR_GAP_Y,
+            groupGapY: OVR_GROUP_GAP_Y,
+          },
+        );
+      } else {
+        pos = layoutSized(
+          vnodes.map((n) => ({ id: n.id, ...autoNodeSize(n, wbsNames) })),
+          derived.visibleEdges,
+          { targetWidth, targetHeight },
+        );
+      }
       const bounds: AutoBounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
       for (const n of vnodes) {
         const p = pos[n.id];
@@ -446,7 +475,7 @@ export function CanvasArea() {
       return p ? { ...n, position: p } : n;
     });
     return { nodes, auto: true, packed: false, gen: cache.gen, overLimit: false, bounds: cache.bounds };
-  }, [derived, layoutMode, layoutKey, moved, wbsNames]);
+  }, [derived, layoutMode, layoutKey, moved, wbsNames, isolateFocus]);
   const displayNodes = view.nodes;
   const autoView = useRef<{
     auto: boolean;
