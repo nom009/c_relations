@@ -4,9 +4,14 @@ import { App } from "./components/App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { WriterLockOverlay } from "./components/WriterLockOverlay";
 import { useApp, bootstrapStore, flushPersistence } from "./store/store";
+import { initialThemePref } from "./store/prefs";
 import { acquireWriterLock, isWriterTab } from "./store/writerLock";
 import { API_MODE } from "./storage/mode";
+import { applyThemeToDocument, resolveTheme, systemPrefersDark } from "./theme";
 import "./styles.css";
+
+// 最初の描画より前に配色を決める（読み込み中の画面から保存した配色で出す。CSP でインラインスクリプトは使えない）。
+applyThemeToDocument(resolveTheme(initialThemePref(), systemPrefersDark()));
 
 const root = createRoot(document.getElementById("root")!);
 // Hydrate before enabling edits, so stored project data cannot replace a newly edited screen.

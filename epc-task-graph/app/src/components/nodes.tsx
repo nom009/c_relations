@@ -207,7 +207,7 @@ export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps
         title={n.prefix ? 'ダブルクリックでこの工程を表示' : undefined}
       >
         <Handle type="target" position={Position.Left} />
-        <div className="agg-head" style={{ background: '#64748b' }}>
+        <div className="agg-head agg-head-muted">
           <span className="agg-prefix">
             {up ? '← ' : '→ '}
             {n.prefix || 'WBSなし'}
@@ -228,7 +228,7 @@ export const AggregateNode = memo(function AggregateNode({ id, data }: NodeProps
     return (
       <div className="agg-card continuation" title="フォーカス深さの先で折り畳み内へ続く経路">
         <Handle type="target" position={Position.Left} />
-        <div className="agg-head" style={{ background: '#64748b' }}>
+        <div className="agg-head agg-head-muted">
           <span className="agg-prefix">⋯ {n.prefix}</span>
           <span className="agg-count">{n.count}</span>
         </div>

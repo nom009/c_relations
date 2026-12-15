@@ -24,6 +24,7 @@ import {
   initialMe,
   initialRowDensity,
   initialTableColumns,
+  initialThemePref,
   readPref,
 } from "./prefs";
 import type { AppState } from "./storeTypes";
@@ -113,6 +114,7 @@ export const useApp = create<AppState>()(
       graphLayout: initialGraphLayout(),
       relayoutNonce: 0,
       rowDensity: initialRowDensity(),
+      themePref: initialThemePref(),
       filterPanelOpen: false,
 
       ...uiActions(set, get),

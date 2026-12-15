@@ -38,6 +38,7 @@ export interface RowHandlers {
 
 interface Props {
   row: TableRow;
+  rowIndex: number; // aria-rowindex（見出し行が 1 のため、仮想化された行の位置 + 2）
   columns: TableColumnKey[];
   cpm: CpmTaskResult | null;
   selected: boolean;
@@ -350,6 +351,7 @@ function DepsPopover({
 
 function TableRowViewImpl({
   row,
+  rowIndex,
   columns,
   cpm,
   selected,
@@ -364,7 +366,7 @@ function TableRowViewImpl({
   const wbsName = useApp((s) => (isWbs ? wbsNameOf(row.wbsPrefix || '', s.project.wbsNames) : ''));
   const cpHighlight = useApp((s) => s.cpHighlight);
 
-  const cell = (col: TableColumnKey) => {
+  const cell = (col: TableColumnKey, colIndex: number) => {
     const meta = COLUMN_META[col];
     const editable = !isWbs && task && EDITABLE_COLUMNS.includes(col);
     const isEditing = editCol === col && !isWbs && task;
@@ -377,6 +379,8 @@ function TableRowViewImpl({
         return (
           <div
             key={col}
+            role="gridcell"
+            aria-colindex={colIndex + 1}
             className={'tcell tcell-' + col + (meta.align ? ' align-' + meta.align : '')}
             style={{ width: meta.width }}
           >
@@ -398,12 +402,15 @@ function TableRowViewImpl({
         content = (
           <span className="wbs-name" style={{ paddingLeft: indent }}>
             <button
+              type="button"
               className="wbs-toggle"
               onClick={(e) => {
                 e.stopPropagation();
                 handlers.onToggleCollapse(row.wbsPrefix || '');
               }}
               title={row.collapsed ? '展開' : '折り畳み'}
+              aria-expanded={!row.collapsed}
+              aria-label={`WBS ${row.wbsPrefix} を${row.collapsed ? '展開' : '折り畳む'}`}
             >
               {row.collapsed ? '▸' : '▾'}
             </button>
@@ -512,6 +519,8 @@ function TableRowViewImpl({
     return (
       <div
         key={col}
+        role="gridcell"
+        aria-colindex={colIndex + 1}
         className={
           'tcell tcell-' +
           col +
@@ -545,9 +554,14 @@ function TableRowViewImpl({
       }
       style={{ transform: `translateY(${top}px)`, height: rowHeight }}
       data-id={row.id}
+      role="row"
+      aria-rowindex={rowIndex}
+      aria-selected={selected}
+      aria-level={row.depth + 1}
+      aria-expanded={isWbs ? !row.collapsed : undefined}
       onClick={(e) => handlers.onSelect(row, e)}
     >
-      {columns.map((c) => cell(c))}
+      {columns.map((c, i) => cell(c, i))}
     </div>
   );
 }

@@ -137,7 +137,7 @@
 .wbs-tree-edit {
   border: 0;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: var(--fs-xs);
   padding: 0 2px;
   cursor: pointer;
@@ -333,10 +333,10 @@
   flex: 0 0 auto;
 }
 .sv-item .sv-star:hover {
-  color: var(--warn-bright);
+  color: var(--warn-strong);
 }
 .sv-item .sv-star.on {
-  color: var(--warn-bright);
+  color: var(--warn-strong);
 }
 .sv-item .name {
   flex: 1;
@@ -371,7 +371,7 @@
   color: var(--on-solid);
 }
 .wd-btn.weekend:not(.on) {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 .wd-btn.weekend.on {
   background: var(--success);

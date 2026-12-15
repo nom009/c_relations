@@ -1,5 +1,5 @@
 // 左パネル（§2.8）: 私は誰・組込みビュー・フィルタ（DIM/ISOLATE）・展開レベル・稼働カレンダー・統計・凡例。
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useApp, selectActiveCalendar, selectReadOnly, type QuickPresetId } from "../store/store";
 import { useAssigneeOptions, useCurrentWbsLevel, useVisibleGraph } from "../store/hooks";
 import { HolidayPresets } from "./HolidayPresets";
@@ -68,6 +68,8 @@ function WbsTreePanel() {
   const [namesOpen, setNamesOpen] = useState(false);
   const tree = useMemo(() => buildWbsCountTree(tasks), [tasks]);
   const active = new Set(activePrefixes ?? []);
+  const idBase = useId(); // 見出し・下位グループの id の接頭辞（aria-labelledby / aria-controls 用）
+  const headId = `${idBase}-wbs-tree-head`;
 
   const toggle = (p: string) =>
     setExpanded((s) => {
@@ -88,6 +90,8 @@ function WbsTreePanel() {
   };
   const renderNode = (node: WbsNode, depth: number): React.ReactNode => {
     const name = wbsNameOf(node.prefix, wbsNames); // WBS 名称（無ければ ''）
+    const isOpen = expanded.has(node.prefix);
+    const groupId = `${idBase}-g-${node.prefix.replace(/\s+/g, "_")}`;
     return (
       <div key={node.prefix}>
         <div
@@ -95,11 +99,15 @@ function WbsTreePanel() {
         >
           {node.children.length ? (
             <button
+              type="button"
               className="wbs-tree-tog"
               onClick={() => toggle(node.prefix)}
-              title={expanded.has(node.prefix) ? "折り畳み" : "展開"}
+              title={isOpen ? "折り畳み" : "展開"}
+              aria-expanded={isOpen}
+              aria-controls={isOpen ? groupId : undefined}
+              aria-label={`${node.prefix}${name ? " " + name : ""} の下位を${isOpen ? "折り畳む" : "展開"}`}
             >
-              {expanded.has(node.prefix) ? "▾" : "▸"}
+              {isOpen ? "▾" : "▸"}
             </button>
           ) : (
             <span className="wbs-tree-tog empty" />
@@ -125,9 +133,11 @@ function WbsTreePanel() {
             <span className="muted">({node.count})</span>
           </button>
         </div>
-        {expanded.has(node.prefix)
-          ? node.children.map((c) => renderNode(c, depth + 1))
-          : null}
+        {isOpen ? (
+          <div role="group" id={groupId} aria-label={`${node.prefix} の下位`}>
+            {node.children.map((c) => renderNode(c, depth + 1))}
+          </div>
+        ) : null}
       </div>
     );
   };
@@ -136,7 +146,7 @@ function WbsTreePanel() {
   return (
     <>
       <div className="wbs-tree-head">
-        <h3>WBSツリー</h3>
+        <h3 id={headId}>WBSツリー</h3>
         {!readOnly ? (
           <button
             type="button"
@@ -148,7 +158,7 @@ function WbsTreePanel() {
           </button>
         ) : null}
       </div>
-      <div className="wbs-tree" data-testid="wbs-tree">
+      <div className="wbs-tree" data-testid="wbs-tree" role="group" aria-labelledby={headId}>
         {tree.map((n) => renderNode(n, 0))}
       </div>
       <div className="filter-hint">{MOD_LABEL}＋クリックで複数の WBS を選べます</div>

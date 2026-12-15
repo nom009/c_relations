@@ -1,6 +1,6 @@
 // CSS デザイントークン検査（docs/design-principles.md「トークンの定義元は base.css の :root 1か所のみ」）。
 // src/ 配下の全 .css を走査し、次の違反を `パス:行: [規則] 説明` で出力する（違反があれば終了コード 1）。
-//   COLOR  : 16進色・rgb()/rgba()/hsl()/hsla() 等は src/styles/base.css の :root 内でのみ使える
+//   COLOR  : 16進色・rgb()/rgba()/hsl()/hsla() 等は src/styles/base.css の :root（:root[data-theme=…] を含む）内でのみ使える
 //   RADIUS : border-radius は var(...) / 0 / 50% / 999px / 1〜3px のみ
 //   Z      : z-index が 10 以上なら var(--z-*) を使う（-1〜9 は局所的な積み順として生値可）
 //   FONT   : font-size / font に px を書かない（var(--fs-*) を使う）
@@ -110,7 +110,7 @@ function collectDeclarations(masked, isBase) {
       valueStart: segmentStart + colon + 1,
       start: segmentStart + (raw.length - raw.trimStart().length),
       end,
-      inRoot: isBase && blocks.includes(':root'),
+      inRoot: isBase && blocks.some((b) => b.startsWith(':root')),
     });
   };
   for (let i = 0; i < masked.length; i += 1) {

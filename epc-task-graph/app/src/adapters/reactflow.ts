@@ -5,10 +5,12 @@
 // ============================================================================
 import type { Edge, Node } from '@xyflow/react';
 import { DISC_COLOR, type VisibleEdge, type VisibleNode } from '../domain';
+import { nodeAriaLabel, ROLE_DESC_AGGREGATE_CARD, ROLE_DESC_TASK_CARD } from './ariaLabels';
 
 export type RFNodeData = { n: VisibleNode };
 
-export function toRFNodes(vnodes: VisibleNode[]): Node<RFNodeData>[] {
+// wbsNames: 集約カードの読み上げ文に WBS 名称を含める（無ければコードだけ）。
+export function toRFNodes(vnodes: VisibleNode[], wbsNames?: Record<string, string>): Node<RFNodeData>[] {
   return vnodes.map((n) => ({
     id: n.id,
     type: n.kind === 'aggregate' ? 'aggregate' : n.task.isMilestone ? 'milestone' : 'task',
@@ -16,6 +18,9 @@ export function toRFNodes(vnodes: VisibleNode[]): Node<RFNodeData>[] {
     data: { n },
     deletable: n.kind !== 'aggregate',
     draggable: true,
+    ariaLabel: nodeAriaLabel(n, wbsNames),
+    // 既定の "node"（英語）を日本語に置き換える（domAttributes は既定の属性より後に反映される）。
+    domAttributes: { 'aria-roledescription': n.kind === 'aggregate' ? ROLE_DESC_AGGREGATE_CARD : ROLE_DESC_TASK_CARD },
   }));
 }
 
@@ -35,12 +40,12 @@ export function toRFEdges(vedges: VisibleEdge[], energized?: Set<string> | null)
       label: e.aggregate && e.count > 1 ? String(e.count) : undefined,
       // クリティカル（駆動依存）は赤系太線で最優先強調（§2.11）。次いでフォーカス強調。
       style: e.critical
-        ? { stroke: '#dc2626', strokeWidth: 3 }
+        ? { stroke: 'var(--edge-crit)', strokeWidth: 3 }
         : e.highlight
-          ? { stroke: '#f97316', strokeWidth: 2.4 }
+          ? { stroke: 'var(--edge-near)', strokeWidth: 2.4 }
           : e.aggregate
-            ? { stroke: '#94a3b8', strokeDasharray: '6 4' }
-            : { stroke: '#64748b' },
+            ? { stroke: 'var(--edge-agg)', strokeDasharray: '6 4' }
+            : { stroke: 'var(--edge)' },
     };
   });
 }
@@ -60,7 +65,7 @@ export function emphasizeEdges(edges: Edge[], activeId: string | null): Edge[] {
       className,
       style: critical
         ? { ...e.style, strokeWidth: 3.4 }
-        : { ...e.style, stroke: '#2563eb', strokeWidth: 2.4, strokeDasharray: undefined },
+        : { ...e.style, stroke: 'var(--edge-active)', strokeWidth: 2.4, strokeDasharray: undefined },
     };
   });
 }

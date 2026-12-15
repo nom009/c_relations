@@ -96,12 +96,16 @@
   background: var(--ctl-bg);
   color: var(--ink);
 }
+.th.sortable:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px; /* .th は overflow:hidden のため内側に描く */
+}
 .th .sort-ind {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .th .sort-ord {
   font-size: var(--fs-2xs);
-  color: var(--accent);
+  color: var(--accent-text);
   vertical-align: super;
   margin-left: 1px;
 }
@@ -233,7 +237,7 @@
 }
 .cp-flag,
 .cp-mark {
-  color: var(--danger);
+  color: var(--danger-text);
   font-weight: 700;
 }
 .wpath {
@@ -303,16 +307,16 @@
   text-align: right;
 }
 .tf-crit {
-  color: var(--danger);
+  color: var(--danger-text);
   font-weight: 700;
 }
 .tf-near {
-  color: var(--warn);
+  color: var(--warn-strong);
   font-weight: 700;
 }
 /* ベースライン比の差異（正=遅れ・負=前倒し） */
 .var-late {
-  color: var(--danger);
+  color: var(--danger-text);
   font-weight: 700;
 }
 .var-early {

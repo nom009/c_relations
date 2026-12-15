@@ -75,7 +75,7 @@
   transition: background 0.1s ease;
 }
 .gantt-name.odd {
-  background: color-mix(in srgb, var(--surface-dark) 2.8%, transparent); /* 左ペインも同じゼブラで左右の行が揃う */
+  background: var(--zebra); /* 左ペインも同じゼブラで左右の行が揃う */
 }
 .gantt-name:hover {
   background: color-mix(in srgb, var(--accent) 6%, transparent);
@@ -216,7 +216,7 @@
   transition: background 0.1s ease;
 }
 .gantt-track.odd {
-  background: color-mix(in srgb, var(--surface-dark) 2.8%, transparent); /* ゼブラ縞: 奇数行を薄く敷く */
+  background: var(--zebra); /* ゼブラ縞: 奇数行を薄く敷く */
 }
 .gantt-track:hover {
   background: color-mix(in srgb, var(--accent) 6%, transparent);

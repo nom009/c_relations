@@ -1,6 +1,6 @@
 // ビュー別キーボードショートカットの共通ガード。
 const EDITABLE = 'input,textarea,select,[contenteditable=""],[contenteditable="true"],dialog';
-const ACTIVATABLE = 'button,a[href],summary,[role="tab"],[role="menuitem"]';
+const ACTIVATABLE = 'button,a[href],summary,[role="tab"],[role="menuitem"],[role="columnheader"]';
 
 // 修飾キーの表記をOSに合わせる（Mac=⌘ / Windows等=Ctrl）。判定は表示専用で、処理は両方受け付ける。
 function detectMac(): boolean {

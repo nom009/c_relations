@@ -38,6 +38,7 @@ import {
   type VisibleNode,
 } from '../domain';
 import { toRFNodes, toRFEdges, emphasizeEdges, type RFNodeData } from '../adapters/reactflow';
+import { nodeNameOf, withEdgeAriaLabels } from '../adapters/ariaLabels';
 import { dagreLayout, layoutSized } from '../layout/dagreCore';
 import { AGG_CARD_W, aggCardHeight } from '../layout/aggCardSize';
 import { wbsGridLayoutEx, type WbsGridItem, type WbsGroupHeader } from '../layout/wbsGrid';
@@ -47,6 +48,7 @@ import { nodeTypes, dominantDiscipline } from './nodes';
 import { CircuitConnectionLine, edgeTypes } from './circuitFx';
 import { isShortcutBlocked } from './keyboard';
 import { motionMs } from './motion';
+import { useResolvedTheme } from './useTheme';
 import { LS_GRAPH_TIPS_HIDDEN, readPref, writePref } from '../store/prefs';
 
 // React Flow 標準UI（コントロール/ミニマップ/支援技術向け説明）の日本語化。参照を固定するためモジュール定数。
@@ -530,6 +532,7 @@ export function CanvasArea() {
   const graphActive = useApp((s) => s.activeView === 'graph');
   const readOnly = useApp(selectReadOnly);
   const me = useApp((s) => s.me);
+  const resolvedTheme = useResolvedTheme();
   const meHasTasks = useApp((s) => s.tasks.some((t) => t.assignee === s.me));
   const focus = viewSpec.focus;
   const rf = useReactFlow();
@@ -805,13 +808,22 @@ export function CanvasArea() {
     const shown = (id: string | null) => (id !== null && displayNodes.some((n) => n.id === id) ? id : null);
     return shown(hoverId) ?? shown(selectedNodeId);
   }, [focus, hoverId, selectedNodeId, displayNodes]);
-  const baseEdges = useMemo(() => toRFEdges(derived.visibleEdges, energized), [derived, energized]);
+  // 依存関係の線の読み上げ用に、カードの id → 名前を引けるようにする（O(n)。線の数だけ引く）。
+  const nodeNames = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const n of derived.visibleNodes) m.set(n.id, nodeNameOf(n, wbsNames));
+    return m;
+  }, [derived, wbsNames]);
+  const baseEdges = useMemo(
+    () => withEdgeAriaLabels(toRFEdges(derived.visibleEdges, energized), (id) => nodeNames.get(id)),
+    [derived, energized, nodeNames],
+  );
 
-  const [nodes, setNodes] = useState<Node<RFNodeData>[]>(() => toRFNodes(displayNodes));
+  const [nodes, setNodes] = useState<Node<RFNodeData>[]>(() => toRFNodes(displayNodes, wbsNames));
   const [edges, setEdges] = useState<Edge[]>(() => emphasizeEdges(baseEdges, activeId));
   useEffect(() => {
-    setNodes((prev) => keepNodeRuntime(prev, withFlash(toRFNodes(displayNodes), revealIds)));
-  }, [displayNodes, revealIds]);
+    setNodes((prev) => keepNodeRuntime(prev, withFlash(toRFNodes(displayNodes, wbsNames), revealIds)));
+  }, [displayNodes, revealIds, wbsNames]);
   useEffect(() => {
     setEdges((prev) => keepSelected(prev, emphasizeEdges(baseEdges, activeId)));
   }, [baseEdges, activeId]);
@@ -1479,19 +1491,20 @@ export function CanvasArea() {
         maxZoom={2.5}
         proOptions={{ hideAttribution: true }}
         ariaLabelConfig={RF_ARIA_LABELS}
+        colorMode={resolvedTheme}
       >
-        <Background gap={18} size={1.2} color="#d7dbe3" bgColor="#fbfbfd" />
+        <Background gap={18} size={1.2} color="var(--canvas-dot)" bgColor="var(--canvas-bg)" />
         <MiniMap
           pannable
           zoomable
           nodeColor={(nd) => {
             const n = (nd.data as RFNodeData)?.n;
             // CP 強調トグル ON の時だけ、CPタスク/CPを含む集約を赤系にする（本体カードと揃える）。
-            if (n?.kind === 'task' && n.critical) return '#ef4444';
-            if (n?.kind === 'aggregate') return cpHighlight && n.hasCritical ? '#f87171' : '#94a3b8';
+            if (n?.kind === 'task' && n.critical) return 'var(--crit)';
+            if (n?.kind === 'aggregate') return cpHighlight && n.hasCritical ? 'var(--crit-soft)' : 'var(--neutral)';
             const disc =
               n?.kind === 'task' ? (n as { task: { discipline: Discipline } }).task.discipline : 'OTHER';
-            return DISC_COLOR[disc] || '#64748b';
+            return DISC_COLOR[disc] || DISC_COLOR.OTHER;
           }}
         />
         <Controls showInteractive={!readOnly} />

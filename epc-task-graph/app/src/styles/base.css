@@ -3,7 +3,7 @@
 
 /* デザイントークンの唯一の定義元（docs/design-principles.md と同期）。生の色/px は増やさず、ここに追加する */
 :root {
-  /* ライトテーマ専用: OSがダークでもフォーム部品・スクロールバーを明色で描画する */
+  /* 既定はライト配色: OSがダークでもフォーム部品・スクロールバーを明色で描画する（ダークは下の :root[data-theme='dark'] で上書き） */
   color-scheme: light;
   /* 工種色（実描画は domain/constants.ts の DISC_COLOR。値を揃える） */
   --disc-E: #2563eb;
@@ -29,10 +29,22 @@
   --divider: #f1f5f9; /* 面内の細い区切り・薄い地 */
   --neutral: #94a3b8; /* 無彩の装飾線・非活性アイコン（文字には使わない） */
   --neutral-weak: #cbd5e1;
-  --surface-dark: #0f172a; /* 濃色地（トースト/ツールチップ/ヒント）。影・スクリムの基色にも使う */
+  --surface-dark: #0f172a; /* 濃色地（トースト/ツールチップ/ヒント）。影には使わず --shade を使う（ダークでは明るくなるため） */
   --surface-dark-2: #1e293b;
   --scrim: rgba(15, 23, 42, 0.35); /* ダイアログ/検索の背面を覆う幕 */
   --shade: #000000; /* 影・陰影の基色（color-mix で透過させて使う） */
+  --on-bright: #202839; /* 明るい塗り（琥珀・淡いバッジ等）の上の濃色文字。配色によらず同じ */
+  --zebra: color-mix(in srgb, #0f172a 2.8%, transparent); /* ガント表のゼブラ縞 */
+  /* グラフ（キャンバス）の地と依存線 */
+  --canvas-bg: #fbfbfd; /* グラフの背景 */
+  --canvas-dot: #d7dbe3; /* グラフ背景のドット */
+  --edge: #64748b; /* 依存線（通常） */
+  --edge-agg: #94a3b8; /* 依存線（まとめた線・破線） */
+  --edge-crit: #dc2626; /* 依存線（クリティカルパス） */
+  --edge-near: #f97316; /* 依存線（強調） */
+  --edge-active: #2563eb; /* 依存線（選択中のカードにつながる線） */
+  --crit-soft: #f87171; /* ミニマップ: クリティカルを含むまとめカード */
+  --cont-head: #64748b; /* 外部・続きカードの見出し帯（白文字を載せる） */
   /* アクセント */
   --accent: #2857d9; /* ソリッド地・白文字 AA */
   --accent-hover: #2048b9;
@@ -47,6 +59,7 @@
   --rel: #6366f1;
   --rel-origin: #4338ca;
   --rel-up: #0ea5e9;
+  --on-rel: #ffffff; /* 関係バッジ（--rel* 地）の上の文字 */
   /* 状態 */
   --danger: #dc2626;
   --danger-text: #b91c1c;
@@ -132,6 +145,89 @@
   --fs-4xl: 28px;
   --fs-5xl: 32px;
   --fs-6xl: 36px;
+}
+/* ダーク配色（data-theme="dark"）。色トークンだけを上書きする。新しい色トークンを足すときはここにも値を足す */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  /* 面 */
+  --panel-bg: #161b26;
+  --surface: #161b26;
+  --surface-2: #1b2130;
+  --bg: #0f1420;
+  --ctl-bg: #202838;
+  --ctl-hover: #2a3346;
+  /* 境界 */
+  --panel-border: #2a3243;
+  --border-strong: #3a4458;
+  --divider: #1f2633;
+  /* 文字 */
+  --ink: #e6e9ef;
+  --muted: #9aa4b5;
+  --ink-soft: #c0c8d4;
+  --on-dark: #e2e8f0;
+  --neutral: #7b8799;
+  --neutral-weak: #3a4458;
+  --surface-dark: #2b3445;
+  --surface-dark-2: #374151;
+  --scrim: rgba(0, 0, 0, 0.55);
+  /* アクセント */
+  --accent-hover: #3a68e8;
+  --accent-text: #8fb0ff;
+  --accent-weak: #1c2a4d;
+  --accent-soft: #233564;
+  --accent-border: #34509a;
+  --focus-ring: #7aa2ff;
+  --brand-violet: #a78bfa;
+  /* 関係ハイライト */
+  --rel: #818cf8;
+  --rel-origin: #a5b4fc;
+  --rel-up: #38bdf8;
+  --on-rel: #0f1420; /* ダークでは --rel* が明るくなるため濃色文字 */
+  /* 状態 */
+  --danger-text: #f87171;
+  --danger-weak: #2c1618;
+  --danger-border: #9b3a3a;
+  --danger-border-soft: #5a2a33;
+  --warn-strong: #fbbf24;
+  --warn-text: #f5c56b;
+  --warn-weak: #33270f;
+  --warn-soft: #241d10;
+  --warn-border: #6b5220;
+  --warn-border-soft: #4a3d24;
+  --success-text: #5fd39a;
+  --success-weak: #12291e;
+  --success-border: #2b6b4a;
+  /* 信号灯 */
+  --signal-red: #e5675f;
+  --signal-blue: #6f8fe8;
+  --signal-amber: #dcae5f;
+  --signal-green: #4fb592;
+  /* 工程フェーズ */
+  --phase-E-ink: #8fb0ff;
+  --phase-E-bg: #1c2a4d;
+  --phase-P-ink: #e9b86a;
+  --phase-P-bg: #33270f;
+  --phase-C-ink: #6fd0a8;
+  --phase-C-bg: #12291e;
+  --phase-OTHER-ink: #a5b0c2;
+  --phase-OTHER-bg: #232a38;
+  /* 影 */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.55);
+  --shadow-pop: 0 6px 20px rgba(0, 0, 0, 0.55);
+  --shadow-float: 0 4px 14px rgba(0, 0, 0, 0.6);
+  --header-bg: rgba(22, 27, 38, 0.85);
+  /* グラフの地と依存線 */
+  --canvas-bg: #0f1420;
+  --canvas-dot: #2a3243;
+  --edge: #7b8799;
+  --edge-agg: #5b667a;
+  --edge-crit: #f05252;
+  --edge-near: #fb923c;
+  --edge-active: #6b95ff;
+  --cont-head: #4b5567;
+  --zebra: rgba(255, 255, 255, 0.03);
 }
 * {
   box-sizing: border-box;
@@ -224,7 +320,7 @@ body {
   cursor: pointer;
 }
 .breadcrumb .crumb:hover {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 button,
 select,
@@ -467,7 +563,7 @@ input {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-text);
   font: inherit;
   font-weight: 600;
   cursor: pointer;

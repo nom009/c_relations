@@ -46,7 +46,7 @@ describe('emphasizeEdges: 選択・ホバー中のカードの線を強調', () 
     expect(out).toHaveLength(base.length);
     expect(byId(out, 'e1').className).toBe('edge-active');
     expect(byId(out, 'e1').zIndex).toBeUndefined();
-    expect(byId(out, 'e1').style).toMatchObject({ stroke: '#2563eb', strokeWidth: 2.4 });
+    expect(byId(out, 'e1').style).toMatchObject({ stroke: 'var(--edge-active)', strokeWidth: 2.4 });
     expect(byId(out, 'e2').className).toContain('edge-active');
     expect(byId(out, 'e3').className).toBe('edge-faint');
     expect(byId(out, 'e3').zIndex).toBeUndefined();
@@ -57,13 +57,13 @@ describe('emphasizeEdges: 選択・ホバー中のカードの線を強調', () 
   it('クリティカルの線は赤のまま太くなる', () => {
     const e = byId(emphasizeEdges(base, 'c'), 'e2');
     expect(e.className).toBe('edge-critical edge-active');
-    expect(e.style).toMatchObject({ stroke: '#dc2626', strokeWidth: 3.4 });
+    expect(e.style).toMatchObject({ stroke: 'var(--edge-crit)', strokeWidth: 3.4 });
   });
 
   it('集約（破線）の線は実線の青になる', () => {
     expect(byId(base, 'e3').style?.strokeDasharray).toBeDefined();
     const e = byId(emphasizeEdges(base, 'd'), 'e3');
-    expect(e.style).toMatchObject({ stroke: '#2563eb', strokeWidth: 2.4 });
+    expect(e.style).toMatchObject({ stroke: 'var(--edge-active)', strokeWidth: 2.4 });
     expect(e.style?.strokeDasharray).toBeUndefined();
   });
 

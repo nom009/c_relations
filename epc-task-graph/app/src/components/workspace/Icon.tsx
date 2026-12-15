@@ -20,7 +20,10 @@ export type IconName =
   | "help"
   | "trash"
   | "undo"
-  | "redo";
+  | "redo"
+  | "sun"
+  | "moon"
+  | "monitor";
 const paths: Record<IconName, string> = {
   overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   graph: "M3 9h5v6H3z M16 2h5v6h-5z M16 16h5v6h-5z M8 12h4V5h4 M12 12v7h4",
@@ -43,6 +46,9 @@ const paths: Record<IconName, string> = {
   trash: "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6",
   undo: "M9 14L4 9l5-5 M4 9h11a5 5 0 0 1 0 10h-4",
   redo: "M15 14l5-5-5-5 M20 9H9a5 5 0 0 0 0 10h4",
+  sun: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4",
+  moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z",
+  monitor: "M3 4h18v12H3z M8 20h8 M12 16v4",
 };
 export function Icon({
   name,

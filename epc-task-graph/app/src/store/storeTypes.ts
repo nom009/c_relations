@@ -22,6 +22,7 @@ import type {
 } from "../domain";
 import type { RowConflict } from "../storage/GraphRepository";
 import type { ProjectRole } from "../storage/apiContract";
+import type { ThemePref } from "../theme";
 
 export interface Selection {
   taskId: string | null;
@@ -124,6 +125,7 @@ export interface AppState {
   graphLayout: GraphLayoutMode | null; // グラフの配置モード（localStorage 記憶）。null=未設定＝案件の規模で決める（selectGraphLayout）
   relayoutNonce: number; // 自動配置のやり直し要求（増えるたびに再配置）。非永続
   rowDensity: RowDensity; // 一覧・ガントの行の密度（localStorage 記憶・Undo対象外）
+  themePref: ThemePref; // 画面の配色の選択（ライト/ダーク/自動）。localStorage 記憶・Undo対象外
   filterPanelOpen: boolean; // 絞り込みドロワーの開閉（グラフ/テーブル/ガント共通）。非永続
 
   // ---- アクション ----
@@ -137,6 +139,7 @@ export interface AppState {
   setGraphLayout: (v: GraphLayoutMode) => void; // 配置モードを選ぶ（記憶し、自動配置を再計算）
   relayout: () => void; // 自動配置をやり直す
   setRowDensity: (v: RowDensity) => void; // 行の密度を選ぶ（記憶する）
+  setThemePref: (p: ThemePref) => void; // 画面の配色を選ぶ（記憶する）
   setFilterPanelOpen: (open: boolean) => void;
 
   addTask: (p?: Partial<Task>, opts?: { edit?: boolean }) => Task;

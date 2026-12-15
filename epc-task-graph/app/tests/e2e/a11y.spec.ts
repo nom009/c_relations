@@ -35,43 +35,65 @@ async function openView(page: Page, name: string) {
     .click();
 }
 
-test.beforeEach(async ({ page }) => {
+// 同じ検査をライト／ダークの両方で行う（ダークは保存値を先に仕込んで起動する）。
+const THEMES = [
+  { suffix: "", dark: false },
+  { suffix: "（ダーク）", dark: true },
+];
+
+async function load(page: Page, dark: boolean) {
+  if (dark) {
+    await page.addInitScript(() =>
+      localStorage.setItem("epc-app-theme", "dark"),
+    );
+  }
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "プロジェクト概要", exact: true }),
   ).toBeVisible();
-});
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-theme",
+    dark ? "dark" : "light",
+  );
+}
 
-test("a11y: プロジェクト概要", async ({ page }) => {
-  await audit(page, "概要");
-});
+for (const { suffix, dark } of THEMES) {
+  test(`a11y: プロジェクト概要${suffix}`, async ({ page }) => {
+    await load(page, dark);
+    await audit(page, `概要${suffix}`);
+  });
 
-test("a11y: 依存関係グラフ", async ({ page }) => {
-  await openView(page, "依存関係");
-  await expect(page.locator(".react-flow__node").first()).toBeVisible();
-  await audit(page, "グラフ");
-});
+  test(`a11y: 依存関係グラフ${suffix}`, async ({ page }) => {
+    await load(page, dark);
+    await openView(page, "依存関係");
+    await expect(page.locator(".react-flow__node").first()).toBeVisible();
+    await audit(page, `グラフ${suffix}`);
+  });
 
-test("a11y: ガントチャート", async ({ page }) => {
-  await openView(page, "ガントチャート");
-  await expect(page.getByTestId("gantt-scroll")).toBeVisible();
-  await expect(page.locator(".gantt-bar").first()).toBeVisible();
-  await audit(page, "ガント");
-});
+  test(`a11y: ガントチャート${suffix}`, async ({ page }) => {
+    await load(page, dark);
+    await openView(page, "ガントチャート");
+    await expect(page.getByTestId("gantt-scroll")).toBeVisible();
+    await expect(page.locator(".gantt-bar").first()).toBeVisible();
+    await audit(page, `ガント${suffix}`);
+  });
 
-test("a11y: タスク一覧", async ({ page }) => {
-  await openView(page, "タスク一覧");
-  await expect(page.getByTestId("table-scroll")).toBeVisible();
-  await expect(page.locator(".trow").first()).toBeVisible();
-  await audit(page, "テーブル");
-});
+  test(`a11y: タスク一覧${suffix}`, async ({ page }) => {
+    await load(page, dark);
+    await openView(page, "タスク一覧");
+    await expect(page.getByTestId("table-scroll")).toBeVisible();
+    await expect(page.locator(".trow").first()).toBeVisible();
+    await audit(page, `テーブル${suffix}`);
+  });
 
-test("a11y: プロジェクト設定ダイアログ", async ({ page }) => {
-  await page
-    .getByRole("button", { name: "ワークスペース設定", exact: true })
-    .click();
-  await expect(
-    page.getByRole("dialog", { name: "プロジェクト設定" }),
-  ).toBeVisible();
-  await audit(page, "設定");
-});
+  test(`a11y: プロジェクト設定ダイアログ${suffix}`, async ({ page }) => {
+    await load(page, dark);
+    await page
+      .getByRole("button", { name: "ワークスペース設定", exact: true })
+      .click();
+    await expect(
+      page.getByRole("dialog", { name: "プロジェクト設定" }),
+    ).toBeVisible();
+    await audit(page, `設定${suffix}`);
+  });
+}

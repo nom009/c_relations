@@ -507,10 +507,10 @@ export function GanttView({ active }: { active: boolean }) {
               <svg className="gantt-deps" width={timelineW} height={totalSize}>
                 <defs>
                   <marker id="gv-arrow" markerWidth="6" markerHeight="6" refX="4.6" refY="2.5" orient="auto">
-                    <path d="M0,0 L5,2.5 L0,5 Z" fill="#cbd5e1" />
+                    <path d="M0,0 L5,2.5 L0,5 Z" style={{ fill: 'var(--neutral-weak)' }} />
                   </marker>
                   <marker id="gv-arrow-c" markerWidth="6" markerHeight="6" refX="4.6" refY="2.5" orient="auto">
-                    <path d="M0,0 L5,2.5 L0,5 Z" fill="#fca5a5" />
+                    <path d="M0,0 L5,2.5 L0,5 Z" style={{ fill: 'var(--danger-border)' }} />
                   </marker>
                 </defs>
                 {arrows.map((a, i) => (
@@ -645,11 +645,14 @@ function GanttBar({
   const x = (es - originOff) * dayWidth;
 
   if (task && task.isMilestone) {
+    const msTitle = cpm ? barTitle(task, cpm) : task.name;
     return rowEl(
       <div
         className={'gantt-ms' + (done ? ' done' : '') + (emphasize ? ' crit' : '')}
         style={{ left: x }}
-        title={cpm ? barTitle(task, cpm) : task.name}
+        role="img"
+        aria-label={msTitle.replace(/\n/g, '、')}
+        title={msTitle}
       />,
     );
   }
@@ -678,6 +681,8 @@ function GanttBar({
         (drag ? ' dragging' : '')
       }
       style={{ left: x, width: w, background: color }}
+      role="img"
+      aria-label={title.replace(/\n/g, '、')}
       title={title}
     >
       {task && !done && progress > 0 ? <i className="gantt-prog" style={{ width: progress + '%' }} /> : null}

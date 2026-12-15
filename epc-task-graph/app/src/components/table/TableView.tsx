@@ -308,12 +308,22 @@ export function TableView({ active }: { active: boolean }) {
         <ColumnMenu />
       </div>
       <div className="table-scroll" ref={parentRef} data-testid="table-scroll">
-        <div className="table-inner" style={{ width: totalWidth }}>
-          <div className="thead" style={{ width: totalWidth }}>
-            {columns.map((c) => {
+        <div
+          className="table-inner"
+          style={{ width: totalWidth }}
+          role="treegrid"
+          aria-label="タスク一覧"
+          aria-rowcount={rows.length + 1}
+          aria-colcount={columns.length}
+          aria-multiselectable={true}
+        >
+          <div className="thead" style={{ width: totalWidth }} role="row" aria-rowindex={1}>
+            {columns.map((c, ci) => {
               const meta = COLUMN_META[c];
               const si = tableSort.findIndex((x) => x.key === c);
               const sort = si >= 0 ? tableSort[si] : null;
+              const toggleSort = (multi: boolean) =>
+                useApp.getState().toggleTableSort(c as Exclude<TableColumnKey, 'deps'>, multi);
               return (
                 <div
                   key={c}
@@ -322,20 +332,35 @@ export function TableView({ active }: { active: boolean }) {
                   }
                   style={{ width: meta.width }}
                   title={meta.title}
-                  onClick={
+                  role="columnheader"
+                  aria-colindex={ci + 1}
+                  aria-label={meta.title}
+                  aria-sort={si === 0 && sort ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                  tabIndex={meta.sortable ? 0 : undefined}
+                  onClick={meta.sortable ? (e) => toggleSort(e.shiftKey) : undefined}
+                  onKeyDown={
                     meta.sortable
-                      ? (e) => useApp.getState().toggleTableSort(c as Exclude<TableColumnKey, 'deps'>, e.shiftKey)
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            toggleSort(e.shiftKey);
+                          }
+                        }
                       : undefined
                   }
                 >
                   {meta.label}
-                  {sort ? <span className="sort-ind">{sort.dir === 'asc' ? ' ▲' : ' ▼'}</span> : null}
+                  {sort ? (
+                    <span className="sort-ind" aria-hidden="true">
+                      {sort.dir === 'asc' ? ' ▲' : ' ▼'}
+                    </span>
+                  ) : null}
                   {sort && tableSort.length > 1 ? <span className="sort-ord">{si + 1}</span> : null}
                 </div>
               );
             })}
           </div>
-          <div className="tbody" style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+          <div className="tbody" style={{ height: virtualizer.getTotalSize(), position: 'relative' }} role="rowgroup">
             {virtualItems.map((vi) => {
               const row = rows[vi.index];
               if (!row) return null;
@@ -346,6 +371,7 @@ export function TableView({ active }: { active: boolean }) {
                 <TableRowView
                   key={row.id}
                   row={row}
+                  rowIndex={vi.index + 2}
                   columns={columns}
                   cpm={cpmR}
                   selected={isSel}

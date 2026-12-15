@@ -12,7 +12,7 @@
   outline-offset: 1px;
 }
 .agg-badges.cp {
-  color: var(--danger);
+  color: var(--danger-text);
   font-weight: 700;
   font-size: var(--fs-2xs);
   margin-left: 4px;
@@ -426,7 +426,7 @@
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   border: 1px solid var(--panel-border);
   border-radius: var(--radius-sm);
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--surface-dark) 8%, transparent);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--shade) 8%, transparent);
 }
 .connectbar .layout-seg-label {
   font-size: var(--fs-xs);
@@ -466,7 +466,7 @@
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   border: 1px solid var(--panel-border);
   border-radius: var(--radius-sm);
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--surface-dark) 8%, transparent);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--shade) 8%, transparent);
   cursor: pointer;
 }
 /* WBS 順の配置の第1階層の見出し（フロー座標で描く。見出し自体は操作を通さず、たたむボタンだけ受ける） */
@@ -630,7 +630,7 @@
   background: var(--surface);
   border: 1px solid var(--panel-border);
   border-radius: var(--radius);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--surface-dark) 12%, transparent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--shade) 12%, transparent);
   text-align: center;
   pointer-events: auto;
 }

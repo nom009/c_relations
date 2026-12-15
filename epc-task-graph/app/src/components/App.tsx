@@ -12,6 +12,9 @@ import { RightPanel } from "./RightPanel";
 import { SearchPalette, type PaletteCommand } from "./SearchPalette";
 import { Overview } from "./workspace/Overview";
 import { Icon } from "./workspace/Icon";
+import { ThemeToggle } from "./ThemeToggle";
+import { useResolvedTheme } from "./useTheme";
+import { applyThemeToDocument } from "../theme";
 import { VIEW_NAV as views } from "./views";
 import { modKey, modShiftKey } from "./keyboard";
 
@@ -74,6 +77,11 @@ export function App() {
     selection = useApp((s) => s.selection.taskId),
     project = useApp((s) => s.project),
     toast = useApp((s) => s.toast);
+  // 画面の配色。選択（ライト/ダーク/自動）から実際の配色を決め、<html data-theme> に反映する。
+  const resolvedTheme = useResolvedTheme();
+  useEffect(() => {
+    applyThemeToDocument(resolvedTheme);
+  }, [resolvedTheme]);
   const navigate = (v: ActiveView) => {
     useApp.getState().setActiveView(v);
     setOverview(false);
@@ -194,6 +202,27 @@ export function App() {
       icon: "settings",
       keywords: "settings 設定 プロジェクト",
       run: () => setDialog("settings"),
+    },
+    {
+      id: "theme-light",
+      label: "配色をライトにする",
+      icon: "sun",
+      keywords: "theme light テーマ 配色 ライト 明るい 昼",
+      run: () => useApp.getState().setThemePref("light"),
+    },
+    {
+      id: "theme-dark",
+      label: "配色をダークにする",
+      icon: "moon",
+      keywords: "theme dark テーマ 配色 ダーク 暗い 夜間",
+      run: () => useApp.getState().setThemePref("dark"),
+    },
+    {
+      id: "theme-system",
+      label: "配色を OS の設定に合わせる",
+      icon: "monitor",
+      keywords: "theme auto system テーマ 配色 自動 os 設定",
+      run: () => useApp.getState().setThemePref("system"),
     },
   ];
   const addTaskButton = readOnly ? null : (
@@ -333,6 +362,7 @@ export function App() {
           マイルストーン
         </button>
         <div className="nav-bottom">
+          <ThemeToggle />
           <div className="local-notice">
             <span className="signal green" />
             <span>

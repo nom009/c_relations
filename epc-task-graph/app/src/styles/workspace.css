@@ -114,7 +114,7 @@ button svg {
 }
 .nav-item.active {
   background: var(--accent-weak);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 650;
 }
 .nav-item kbd {
@@ -131,6 +131,31 @@ button svg {
 .nav-bottom {
   margin-top: auto;
   padding-top: 70px;
+}
+/* 画面の配色の切替（ライト｜ダーク｜自動）: サイドバー下部の3択 */
+.theme-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding: 2px;
+  margin: 0 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+}
+.theme-seg .btn {
+  min-height: 26px;
+  padding: 2px 4px;
+  font-size: var(--fs-sm);
+  background: transparent;
+  white-space: nowrap;
+}
+.theme-seg .btn:hover {
+  background: var(--ctl-hover);
+}
+.theme-seg .btn.on {
+  background: var(--accent-weak);
+  color: var(--accent-text);
 }
 .local-notice {
   display: flex;
@@ -159,7 +184,7 @@ button svg {
 }
 .user-avatar {
   background: var(--accent-weak);
-  color: var(--accent);
+  color: var(--accent-text);
   width: 33px;
   height: 33px;
   border-radius: 50%;
@@ -349,11 +374,11 @@ button svg {
   min-width: 0;
   text-align: left;
   color: var(--ink);
-  box-shadow: 0 2px 3px color-mix(in srgb, var(--surface-dark) 1%, transparent);
+  box-shadow: 0 2px 3px color-mix(in srgb, var(--shade) 1%, transparent);
 }
 .metric-action:hover {
   border-color: var(--accent-border);
-  box-shadow: 0 3px 12px color-mix(in srgb, var(--surface-dark) 3%, transparent);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--shade) 3%, transparent);
 }
 .metric-label {
   font-size: var(--fs-sm);
@@ -428,7 +453,7 @@ button svg {
   background: var(--surface);
   min-width: 0;
   overflow: hidden;
-  box-shadow: 0 2px 3px color-mix(in srgb, var(--surface-dark) 1%, transparent);
+  box-shadow: 0 2px 3px color-mix(in srgb, var(--shade) 1%, transparent);
 }
 .section-heading {
   display: flex;
@@ -463,7 +488,7 @@ button svg {
   white-space: nowrap;
 }
 .text-button:hover {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .timeline-scale {
   margin: 12px 30px 7px 137px;
@@ -831,7 +856,7 @@ button svg {
   font-style: normal;
 }
 .attention-item:hover strong {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .attention-clear {
   display: grid;
@@ -884,7 +909,7 @@ button svg {
   place-items: center;
   border: 1px solid var(--panel-border);
   background: var(--accent-weak);
-  color: var(--accent);
+  color: var(--accent-text);
   width: 84px;
   height: 84px;
   border-radius: var(--radius-xl);
@@ -914,7 +939,7 @@ button svg {
 }
 .icon-button:hover {
   background: var(--ctl-hover);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .editor-body {
   position: relative;
@@ -1019,7 +1044,7 @@ button svg {
 }
 .task-node {
   border-radius: var(--radius-md);
-  box-shadow: 0 3px 12px color-mix(in srgb, var(--surface-dark) 5%, transparent);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--shade) 5%, transparent);
 }
 .task-name {
   font-size: var(--fs-base);
@@ -1165,7 +1190,7 @@ button svg {
     top: 0;
     bottom: 0;
     z-index: var(--z-drawer);
-    box-shadow: 12px 0 25px color-mix(in srgb, var(--surface-dark) 9%, transparent);
+    box-shadow: 12px 0 25px color-mix(in srgb, var(--shade) 9%, transparent);
   }
   .workspace-main .header {
     padding-inline: 24px;
@@ -1232,7 +1257,7 @@ button svg {
     top: 0;
     bottom: 0;
     z-index: var(--z-inspector);
-    box-shadow: -15px 0 35px color-mix(in srgb, var(--surface-dark) 9%, transparent);
+    box-shadow: -15px 0 35px color-mix(in srgb, var(--shade) 9%, transparent);
   }
   .workspace-breadcrumb {
     font-size: var(--fs-sm);
@@ -1774,7 +1799,7 @@ button svg {
   border-radius: var(--radius-lg);
   color: var(--ink);
   background: var(--surface);
-  box-shadow: 0 25px 100px color-mix(in srgb, var(--surface-dark) 19%, transparent);
+  box-shadow: 0 25px 100px color-mix(in srgb, var(--shade) 19%, transparent);
   overflow: auto;
 }
 .workspace-dialog::backdrop {
@@ -2370,7 +2395,7 @@ button svg {
     top: 0;
     bottom: 0;
     z-index: var(--z-inspector);
-    box-shadow: -15px 0 35px color-mix(in srgb, var(--surface-dark) 9%, transparent);
+    box-shadow: -15px 0 35px color-mix(in srgb, var(--shade) 9%, transparent);
   }
   /* 保存済み・保存中はドットのみ、エラー・競合は短い文言の札に（全文は title と読み上げ用テキストで保持） */
   .workspace-main .header .savebadge:not(.error):not(.conflict) {
@@ -2716,7 +2741,7 @@ button svg {
   flex: 0 0 auto;
 }
 .search-item.cmd.active .s-icon {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .search-item.cmd .s-name {
   font-weight: 500;
@@ -2738,7 +2763,7 @@ button svg {
   justify-content: center;
   flex-direction: column;
   background: var(--bg);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .app-loading > span {
   font-size: var(--fs-3xl);

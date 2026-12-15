@@ -3,7 +3,7 @@
 // いずれも Undo 対象外の表示状態（つなぐモードの接続/切断は taskActions の CRUD 経由で Undo 可）。
 // ============================================================================
 import { newId } from "../../domain";
-import { LS_GRAPH_LAYOUT, LS_ME, LS_ROW_DENSITY, writePref } from "../prefs";
+import { LS_GRAPH_LAYOUT, LS_ME, LS_ROW_DENSITY, LS_THEME, writePref } from "../prefs";
 import type { AppGet, AppSet, AppState } from "../storeTypes";
 import { noSelection } from "../storeUtils";
 
@@ -21,6 +21,7 @@ type UiActions = Pick<
   | "setGraphLayout"
   | "relayout"
   | "setRowDensity"
+  | "setThemePref"
   | "setFilterPanelOpen"
   | "setEditing"
   | "setSelection"
@@ -80,6 +81,12 @@ export function uiActions(set: AppSet, get: AppGet): UiActions {
       writePref(LS_ROW_DENSITY, v);
       set((s) => {
         s.rowDensity = v;
+      });
+    },
+    setThemePref: (p) => {
+      writePref(LS_THEME, p);
+      set((s) => {
+        s.themePref = p;
       });
     },
     setFilterPanelOpen: (open) =>

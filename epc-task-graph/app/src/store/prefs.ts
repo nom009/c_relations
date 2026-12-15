@@ -1,8 +1,9 @@
 // ============================================================================
-// 端末ローカルの UI 設定（localStorage）: 担当者名・表示ビュー・表示列・既定ビュー。
+// 端末ローカルの UI 設定（localStorage）: 担当者名・表示ビュー・表示列・既定ビュー・画面の配色。
 // Undo/Dexie の対象外。読み書きの失敗は無視する（設定の記憶は必須ではない）。
 // ============================================================================
 import type { ActiveView, TableColumnKey } from "../domain";
+import { parseThemePref, type ThemePref } from "../theme";
 import type { GraphLayoutMode, RowDensity } from "./storeTypes";
 
 export const LS_ME = "epc-app-me";
@@ -12,6 +13,7 @@ export const LS_DEFAULT_VIEW = "epc-app-default-view"; // 起動時に自動適�
 export const LS_GRAPH_LAYOUT = "epc-app-graph-layout"; // グラフの配置モード（auto/saved）
 export const LS_ROW_DENSITY = "epc-app-row-density"; // 一覧・ガントの行の密度（comfortable/compact）
 export const LS_GRAPH_TIPS_HIDDEN = "epc-app-graph-tips-hidden"; // グラフ下部の操作ヒントを閉じたか（'1'）
+export const LS_THEME = "epc-app-theme"; // 画面の配色（light/dark/system）
 
 // localStorage は無効化/容量超過で例外を投げうる。UI設定の記憶は失敗しても無視してよい。
 export function readPref(key: string): string | null {
@@ -85,6 +87,10 @@ export function initialGraphLayout(): GraphLayoutMode | null {
 
 export function initialRowDensity(): RowDensity {
   return readPref(LS_ROW_DENSITY) === "compact" ? "compact" : "comfortable";
+}
+
+export function initialThemePref(): ThemePref {
+  return parseThemePref(readPref(LS_THEME));
 }
 
 export function initialTableColumns(): TableColumnKey[] {
